@@ -1,0 +1,3067 @@
+<!DOCTYPE html>
+<html lang="de" class="h-full bg-slate-950 text-slate-100">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fußball-Trainingsplaner — Ganzer Platz</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .pitch-canvas {
+            background-color: #060b14;
+            background-image:
+                radial-gradient(circle at 12% 14%, rgba(16, 185, 129, 0.09), transparent 42%),
+                radial-gradient(circle at 88% 82%, rgba(99, 102, 241, 0.08), transparent 42%),
+                radial-gradient(#1e293b 1px, transparent 1px);
+            background-size: 100% 100%, 100% 100%, 24px 24px;
+        }
+        @media print {
+            .no-print {
+                display: none !important;
+            }
+            body {
+                background: #ffffff !important;
+                color: #0f172a !important;
+                font-size: 10.5pt;
+            }
+            main {
+                max-width: 100% !important;
+                padding: 0 !important;
+            }
+            .print-card {
+                background: #ffffff !important;
+                color: #0f172a !important;
+                border: 1px solid #cbd5e1 !important;
+                box-shadow: none !important;
+                page-break-inside: avoid;
+                break-inside: avoid;
+                margin-bottom: 12px !important;
+            }
+            .print-text {
+                color: #0f172a !important;
+            }
+            .print-muted {
+                color: #334155 !important;
+            }
+            .print-box {
+                background: #f8fafc !important;
+                border: 1px solid #e2e8f0 !important;
+                color: #0f172a !important;
+            }
+            .diagram-svg-box {
+                background: #064e3b !important;
+                border: 1px solid #047857 !important;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+        }
+    </style>
+</head>
+<body class="h-full flex flex-col pitch-canvas antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
+
+    <!-- Top Navigation & Origin Filter Header -->
+    <header class="bg-slate-900/90 backdrop-blur-md border-b border-slate-800 sticky top-0 z-40 no-print">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex flex-wrap items-center justify-between gap-3">
+            <!-- Brand -->
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center shadow-lg shadow-emerald-950/80 border border-emerald-400/30">
+                    <i class="fa-solid fa-futbol text-white text-lg"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span class="font-extrabold text-base sm:text-lg tracking-tight text-white">Fußball-Trainingsplaner</span>
+                        <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                            Ganzer Platz
+                        </span>
+                    </div>
+                    <p class="text-xs text-slate-400 hidden sm:block">
+                        Erwärmung → Hauptteil → Abschlussspiel · Trennung zwischen „Meine Übungen“ &amp; „KI-Übungen“
+                    </p>
+                </div>
+            </div>
+
+            <!-- Prominent Origin Filter (Header) -->
+            <div class="flex items-center bg-slate-950/90 p-1 rounded-xl border border-slate-800" role="group" aria-label="Herkunftsfilter">
+                <button type="button" data-source="all" onclick="setSourceFilter('all')"
+                    class="header-source-btn px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 flex items-center gap-1.5">
+                    <i class="fa-solid fa-layer-group"></i>
+                    <span>Alle Übungen</span>
+                </button>
+                <button type="button" data-source="mine" onclick="setSourceFilter('mine')"
+                    class="header-source-btn px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition text-slate-400 hover:text-amber-300 border border-transparent flex items-center gap-1.5">
+                    <i class="fa-solid fa-user-check"></i>
+                    <span>Nur meine Übungen</span>
+                </button>
+                <button type="button" data-source="ai" onclick="setSourceFilter('ai')"
+                    class="header-source-btn px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition text-slate-400 hover:text-indigo-300 border border-transparent flex items-center gap-1.5">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i>
+                    <span>Nur KI-Übungen</span>
+                </button>
+            </div>
+
+            <!-- Navigation Tabs -->
+            <nav class="flex items-center gap-1.5">
+                <button type="button" onclick="switchTab('planner')" id="nav-planner"
+                    class="px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold transition bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 flex items-center gap-1.5">
+                    <i class="fa-solid fa-clipboard-list"></i>
+                    <span>Planer</span>
+                </button>
+                <button type="button" onclick="switchTab('catalog')" id="nav-catalog"
+                    class="px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold transition text-slate-400 hover:text-slate-100 hover:bg-slate-800/80 border border-transparent flex items-center gap-1.5">
+                    <i class="fa-solid fa-book-open"></i>
+                    <span>Katalog (<span id="nav-catalog-count">0</span>)</span>
+                </button>
+                <button type="button" onclick="openCreateModal()"
+                    class="px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold transition bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/35 flex items-center gap-1.5">
+                    <i class="fa-solid fa-plus"></i>
+                    <span>Eigene Übung</span>
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Toast Notification -->
+    <div id="toast-banner" class="fixed bottom-5 right-5 z-50 hidden max-w-sm bg-slate-900 border border-emerald-500/40 text-slate-100 px-4 py-3 rounded-xl shadow-2xl flex items-center gap-3 text-xs sm:text-sm no-print">
+        <i class="fa-solid fa-circle-check text-emerald-400 text-base shrink-0"></i>
+        <span id="toast-message">Aktion ausgeführt.</span>
+    </div>
+
+    <!-- Main Container -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+        <!-- ==================== TAB 1: PLANER ==================== -->
+        <section id="view-planner" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+            <!-- Left Sidebar: Controls -->
+            <aside class="lg:col-span-4 space-y-5 no-print">
+                <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 shadow-xl">
+                    <h2 class="text-base font-extrabold text-white mb-4 flex items-center gap-2">
+                        <i class="fa-solid fa-sliders text-emerald-400"></i>
+                        <span>Trainingsparameter</span>
+                    </h2>
+
+                    <form id="planner-form" onsubmit="event.preventDefault(); generateTrainingPlan();" class="space-y-4">
+                        <!-- Feldspieler -->
+                        <div>
+                            <div class="flex justify-between items-center mb-1.5">
+                                <label for="players-input" class="text-xs font-semibold uppercase tracking-wider text-slate-400">Feldspieler</label>
+                                <span id="players-display" class="text-sm font-bold text-emerald-300 bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-0.5 rounded-md">14</span>
+                            </div>
+                            <input type="range" id="players-input" min="4" max="28" value="14" step="1"
+                                oninput="syncCadreSummary(); generateTrainingPlan();"
+                                class="w-full accent-emerald-500 bg-slate-800 h-2 rounded-lg cursor-pointer">
+                            <div class="flex justify-between text-[11px] text-slate-500 mt-1">
+                                <span>4</span>
+                                <span>16</span>
+                                <span>28 Feldspieler</span>
+                            </div>
+                        </div>
+
+                        <!-- Torhüter -->
+                        <div>
+                            <div class="flex justify-between items-center mb-1.5">
+                                <label for="gk-input" class="text-xs font-semibold uppercase tracking-wider text-slate-400">Torhüter</label>
+                                <span id="gk-display" class="text-sm font-bold text-teal-300 bg-teal-500/15 border border-teal-500/30 px-2.5 py-0.5 rounded-md">2</span>
+                            </div>
+                            <input type="range" id="gk-input" min="0" max="4" value="2" step="1"
+                                oninput="syncCadreSummary(); generateTrainingPlan();"
+                                class="w-full accent-teal-400 bg-slate-800 h-2 rounded-lg cursor-pointer">
+                            <div class="flex justify-between text-[11px] text-slate-500 mt-1">
+                                <span>0 TW</span>
+                                <span>2 TW</span>
+                                <span>4 TW</span>
+                            </div>
+                        </div>
+
+                        <!-- Herkunfts-Modus (Generieren) -->
+                        <div>
+                            <label for="source-select" class="text-xs font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">Herkunft beim Generieren</label>
+                            <select id="source-select" onchange="syncSourceButtons(this.value); generateTrainingPlan();"
+                                class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500">
+                                <option value="all">Alle Übungen (Meine + KI)</option>
+                                <option value="mine">Nur meine Übungen (Unterlagen &amp; Eigene)</option>
+                                <option value="ai">Nur KI-Übungen (Neu entwickelt)</option>
+                            </select>
+                        </div>
+
+                        <!-- Schwerpunkt -->
+                        <div>
+                            <label for="focus-input" class="text-xs font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">Schwerpunkt</label>
+                            <select id="focus-input" onchange="generateTrainingPlan();"
+                                class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500">
+                                <option value="all">Alle / Ausgewogen</option>
+                                <option value="Passspiel & Technik">Passspiel &amp; Technik</option>
+                                <option value="Spielaufbau & Pressing">Spielaufbau &amp; Pressing</option>
+                                <option value="Umschalten & Spielformen">Umschalten &amp; Spielformen</option>
+                                <option value="Torschuss & Abschluss">Torschuss &amp; Abschluss</option>
+                                <option value="Standards & Physis">Standards &amp; Physis</option>
+                            </select>
+                        </div>
+
+                        <!-- Gesamtdauer -->
+                        <div>
+                            <label class="text-xs font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">Gesamtdauer</label>
+                            <div class="grid grid-cols-5 gap-1.5">
+                                <button type="button" data-dur="60" onclick="selectDuration(60)" class="dur-btn py-2 text-xs font-bold rounded-lg border border-slate-700 bg-slate-800 text-slate-300 hover:border-emerald-500/50 transition">60'</button>
+                                <button type="button" data-dur="75" onclick="selectDuration(75)" class="dur-btn py-2 text-xs font-bold rounded-lg border border-slate-700 bg-slate-800 text-slate-300 hover:border-emerald-500/50 transition">75'</button>
+                                <button type="button" data-dur="90" onclick="selectDuration(90)" class="dur-btn py-2 text-xs font-bold rounded-lg border border-emerald-500/60 bg-emerald-500/20 text-emerald-300 transition">90'</button>
+                                <button type="button" data-dur="105" onclick="selectDuration(105)" class="dur-btn py-2 text-xs font-bold rounded-lg border border-slate-700 bg-slate-800 text-slate-300 hover:border-emerald-500/50 transition">105'</button>
+                                <button type="button" data-dur="120" onclick="selectDuration(120)" class="dur-btn py-2 text-xs font-bold rounded-lg border border-slate-700 bg-slate-800 text-slate-300 hover:border-emerald-500/50 transition">120'</button>
+                            </div>
+                            <input type="hidden" id="duration-input" value="90">
+                        </div>
+
+                        <!-- Generate Button -->
+                        <button type="submit"
+                            class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-extrabold text-sm shadow-lg shadow-emerald-950/70 transition active:scale-[0.99] flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-wand-magic-sparkles"></i>
+                            <span>Trainingsplan generieren</span>
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Live Pitch & Origin Legend Box -->
+                <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 text-xs text-slate-400 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <span><i class="fa-solid fa-users text-emerald-400 mr-1.5"></i>Kader gesamt:</span>
+                        <span id="info-total-headcount" class="font-bold text-slate-200">16 Personen (14 + 2 TW)</span>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span><i class="fa-solid fa-border-all text-teal-400 mr-1.5"></i>Platzmodus:</span>
+                        <span class="font-bold text-emerald-300">Ganzer Platz (1 Feld / 2x Parallel)</span>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span><i class="fa-solid fa-filter text-indigo-400 mr-1.5"></i>Verfügbare Übungen:</span>
+                        <span id="info-pool-stats" class="font-bold text-slate-200">0 Meine · 0 KI</span>
+                    </div>
+
+                    <div class="pt-2.5 border-t border-slate-800 space-y-1.5 text-[11px]">
+                        <div class="flex items-center gap-2">
+                            <span class="px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/35 font-bold">Meine Übung</span>
+                            <span>Aus Unterlagen (Training 1 &amp; 2) oder eigene Einträge</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span class="px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-300 border border-indigo-500/35 font-bold">KI-Übung</span>
+                            <span>Neu entwickelte Übungen im Trainingsstil</span>
+                        </div>
+                    </div>
+                </div>
+            </aside>
+
+            <!-- Right Area: Generated Plan -->
+            <div class="lg:col-span-8 space-y-4">
+                <!-- Plan Summary Header -->
+                <div class="print-card bg-slate-900/90 border border-slate-800 rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4 shadow-xl">
+                    <div>
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <h1 class="text-xl font-extrabold text-white print-text">Trainingsplan — Ganzer Platz</h1>
+                            <span id="badge-duration" class="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">90 Min.</span>
+                            <span id="badge-source" class="text-xs font-bold px-2.5 py-1 rounded-full bg-slate-800 text-slate-200 border border-slate-700">Alle Übungen</span>
+                            <span id="badge-focus" class="text-xs font-bold px-2.5 py-1 rounded-full bg-teal-500/15 text-teal-300 border border-teal-500/30">Alle / Ausgewogen</span>
+                        </div>
+                        <p id="plan-summary-subtitle" class="text-xs text-slate-400 print-muted mt-1">
+                            14 Feldspieler · 2 Torhüter · Phase 1 Erwärmung → Phase 2 Hauptteil → Phase 3 Abschlussspiel
+                        </p>
+                        <p id="print-meta-line" class="hidden print:block text-xs text-slate-600 mt-1"></p>
+                    </div>
+
+                    <div class="flex items-center gap-2 no-print flex-wrap">
+                        <button type="button" onclick="toggleGlobalDiagramLayout()" id="btn-global-layout"
+                            class="px-3 py-2 rounded-xl bg-teal-500/15 hover:bg-teal-500/25 text-teal-300 border border-teal-500/35 text-xs font-semibold transition flex items-center gap-1.5"
+                            title="Zwischen 1-Feld- und 2x-Parallel-/Ganzer-Platz-Grafik umschalten">
+                            <i class="fa-solid fa-border-all"></i>
+                            <span id="label-global-layout">Skizze: Auto</span>
+                        </button>
+                        <button type="button" onclick="generateTrainingPlan()"
+                            class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold transition flex items-center gap-1.5">
+                            <i class="fa-solid fa-rotate"></i>
+                            <span>Neu mischen</span>
+                        </button>
+                        <button type="button" onclick="window.print()"
+                            class="px-3.5 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 text-xs font-semibold transition flex items-center gap-1.5">
+                            <i class="fa-solid fa-print"></i>
+                            <span>Drucken / PDF</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Symbol Legend for Tactical Diagrams -->
+                <div class="print-card bg-slate-900/80 border border-slate-800 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-[11px] text-slate-300">
+                    <span class="font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                        <i class="fa-solid fa-compass-drafting text-emerald-400"></i>
+                        <span>Skizzen-Legende:</span>
+                    </span>
+                    <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+                        <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-sky-400 border border-white inline-block"></span>Spieler</span>
+                        <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-rose-500 border border-white inline-block"></span>Gegner / Pressing</span>
+                        <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-amber-300 border border-slate-900 inline-block"></span>Neutral / Joker / Wand</span>
+                        <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-fuchsia-400 border border-white inline-block"></span>Torwart (TW)</span>
+                        <span class="inline-flex items-center gap-1.5"><span class="w-0 h-0 border-l-[5px] border-l-transparent border-r-[5px] border-r-transparent border-b-[9px] border-b-orange-400 inline-block"></span>Hütchen</span>
+                        <span class="inline-flex items-center gap-1.5"><span class="w-1 h-3 bg-yellow-300 rounded-sm inline-block"></span>Stange</span>
+                        <span class="inline-flex items-center gap-1.5"><span class="w-3.5 h-2.5 border-2 border-white bg-white/15 rounded-[2px] inline-block"></span>Tor / Minitor</span>
+                        <span class="inline-flex items-center gap-1.5"><span class="w-4 border-t-2 border-sky-200 inline-block"></span>Pass</span>
+                        <span class="inline-flex items-center gap-1.5"><span class="w-4 border-t-2 border-dashed border-amber-300 inline-block"></span>Lauf / Dribbling</span>
+                        <span class="inline-flex items-center gap-1.5"><span class="w-4 border-t-[2.5px] border-emerald-400 inline-block"></span>Abschluss / Sprint</span>
+                    </div>
+                </div>
+
+                <!-- Fallback / Filter Notice -->
+                <div id="plan-fallback-note" class="hidden bg-amber-500/10 border border-amber-500/30 text-amber-200 rounded-xl px-4 py-3 text-xs flex items-center gap-2.5 no-print">
+                    <i class="fa-solid fa-circle-info text-amber-400 text-sm shrink-0"></i>
+                    <span id="plan-fallback-text"></span>
+                </div>
+
+                <!-- Plan Cards -->
+                <div id="plan-cards-container" class="space-y-4"></div>
+            </div>
+        </section>
+
+        <!-- ==================== TAB 2: CATALOG ==================== -->
+        <section id="view-catalog" class="hidden space-y-5">
+            <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div>
+                    <h2 class="text-xl font-extrabold text-white">Übungskatalog (Meine Übungen &amp; KI-Übungen)</h2>
+                    <p class="text-xs text-slate-400 mt-0.5">
+                        Klare Unterscheidung nach Herkunft, Trainingsphase, Schwerpunkt und Suchbegriff – inklusive passender Aufbaugrafiken.
+                    </p>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <div class="relative">
+                        <i class="fa-solid fa-magnifying-glass text-slate-500 text-xs absolute left-3 top-3"></i>
+                        <input type="text" id="catalog-search" oninput="renderCatalog()"
+                            placeholder="Übung durchsuchen..."
+                            class="bg-slate-950 border border-slate-700 rounded-xl pl-8 pr-3 py-2 text-xs sm:text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-emerald-500">
+                    </div>
+
+                    <select id="catalog-source" onchange="renderCatalog()"
+                        class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-slate-100 focus:outline-none focus:border-emerald-500">
+                        <option value="all">Alle Herkünfte</option>
+                        <option value="mine">Meine Übung</option>
+                        <option value="ai">KI-Übung</option>
+                    </select>
+
+                    <select id="catalog-phase" onchange="renderCatalog()"
+                        class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-slate-100 focus:outline-none focus:border-emerald-500">
+                        <option value="all">Alle Phasen</option>
+                        <option value="Erwärmung">Erwärmung</option>
+                        <option value="Hauptteil">Hauptteil</option>
+                        <option value="Abschlussspiel">Abschlussspiel</option>
+                    </select>
+
+                    <select id="catalog-focus" onchange="renderCatalog()"
+                        class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-slate-100 focus:outline-none focus:border-emerald-500">
+                        <option value="all">Alle Schwerpunkte</option>
+                        <option value="Passspiel & Technik">Passspiel &amp; Technik</option>
+                        <option value="Spielaufbau & Pressing">Spielaufbau &amp; Pressing</option>
+                        <option value="Umschalten & Spielformen">Umschalten &amp; Spielformen</option>
+                        <option value="Torschuss & Abschluss">Torschuss &amp; Abschluss</option>
+                        <option value="Standards & Physis">Standards &amp; Physis</option>
+                    </select>
+                </div>
+            </div>
+
+            <div id="catalog-stats-bar" class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400 px-1"></div>
+            <div id="catalog-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+        </section>
+    </main>
+
+    <!-- ==================== MODAL 1: SWAP DRILL ==================== -->
+    <div id="swap-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4 no-print">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-2xl w-full max-h-[88vh] flex flex-col shadow-2xl overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between gap-3">
+                <div>
+                    <h3 id="swap-modal-title" class="text-base font-extrabold text-white">Übung tauschen</h3>
+                    <p id="swap-modal-subtitle" class="text-xs text-slate-400 mt-0.5"></p>
+                </div>
+                <button type="button" onclick="closeSwapModal()"
+                    class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white flex items-center justify-center transition">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <!-- Source Filter inside Swap Modal -->
+            <div class="px-5 py-3 bg-slate-950/60 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                <span class="text-xs font-semibold text-slate-400">Auswahl-Pool beim Tauschen:</span>
+                <div class="flex items-center gap-1.5">
+                    <button type="button" data-swap-source="all" onclick="setSwapSource('all')"
+                        class="swap-src-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">Alle</button>
+                    <button type="button" data-swap-source="mine" onclick="setSwapSource('mine')"
+                        class="swap-src-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-800 text-slate-300 border border-slate-700 hover:border-amber-500/40">Nur meine</button>
+                    <button type="button" data-swap-source="ai" onclick="setSwapSource('ai')"
+                        class="swap-src-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-800 text-slate-300 border border-slate-700 hover:border-indigo-500/40">Nur KI</button>
+                </div>
+            </div>
+
+            <div id="swap-modal-list" class="p-5 overflow-y-auto space-y-2.5"></div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL 2: CREATE OWN DRILL ==================== -->
+    <div id="create-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4 no-print">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-800 flex items-center justify-between gap-3">
+                <div>
+                    <h3 class="text-base sm:text-lg font-extrabold text-white flex items-center gap-2">
+                        <i class="fa-solid fa-user-check text-amber-400"></i>
+                        <span>Eigene Übung anlegen (Markierung: „Meine Übung“)</span>
+                    </h3>
+                    <p class="text-xs text-slate-400 mt-0.5">Wird dauerhaft in deinem Browser gespeichert und als „Meine Übung“ geführt.</p>
+                </div>
+                <button type="button" onclick="closeCreateModal()"
+                    class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white flex items-center justify-center transition">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <form id="create-drill-form" onsubmit="event.preventDefault(); handleCreateDrill();" class="p-6 overflow-y-auto space-y-4">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div class="sm:col-span-2">
+                        <label for="new-title" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Titel der Übung *</label>
+                        <input type="text" id="new-title" required placeholder="z.B. Rondo 6v2 mit 2 Anspielern & Seitenwechsel"
+                            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-amber-500">
+                    </div>
+
+                    <div>
+                        <label for="new-phase" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Phase *</label>
+                        <select id="new-phase" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-amber-500">
+                            <option value="Erwärmung">Erwärmung</option>
+                            <option value="Hauptteil" selected>Hauptteil</option>
+                            <option value="Abschlussspiel">Abschlussspiel</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="new-focus" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Schwerpunkt *</label>
+                        <select id="new-focus" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-amber-500">
+                            <option value="Passspiel & Technik">Passspiel &amp; Technik</option>
+                            <option value="Spielaufbau & Pressing">Spielaufbau &amp; Pressing</option>
+                            <option value="Umschalten & Spielformen">Umschalten &amp; Spielformen</option>
+                            <option value="Torschuss & Abschluss">Torschuss &amp; Abschluss</option>
+                            <option value="Standards & Physis">Standards &amp; Physis</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="new-min-p" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Min. Feldspieler</label>
+                        <input type="number" id="new-min-p" min="2" max="28" value="6"
+                            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-slate-100 focus:outline-none focus:border-amber-500">
+                    </div>
+
+                    <div>
+                        <label for="new-max-p" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Max. Feldspieler</label>
+                        <input type="number" id="new-max-p" min="2" max="28" value="28"
+                            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-slate-100 focus:outline-none focus:border-amber-500">
+                    </div>
+
+                    <div>
+                        <label for="new-min-gk" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Min. Torhüter</label>
+                        <input type="number" id="new-min-gk" min="0" max="4" value="0"
+                            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-slate-100 focus:outline-none focus:border-amber-500">
+                    </div>
+
+                    <div>
+                        <label for="new-max-gk" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Max. Torhüter</label>
+                        <input type="number" id="new-max-gk" min="0" max="4" value="4"
+                            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-slate-100 focus:outline-none focus:border-amber-500">
+                    </div>
+
+                    <div class="sm:col-span-2">
+                        <label for="new-duration" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Standarddauer (Minuten)</label>
+                        <input type="number" id="new-duration" min="5" max="60" step="5" value="15"
+                            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-slate-100 focus:outline-none focus:border-amber-500">
+                    </div>
+
+                    <div class="sm:col-span-2">
+                        <label for="new-setup" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Aufbau &amp; Material (Ganzer Platz)</label>
+                        <input type="text" id="new-setup" placeholder="z.B. 2 Felder à 20x20 m auf dem ganzen Platz, Hütchen, Bälle"
+                            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-amber-500">
+                    </div>
+
+                    <div class="sm:col-span-2">
+                        <label for="new-desc" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Ablauf &amp; Regeln *</label>
+                        <textarea id="new-desc" rows="3" required placeholder="Kurzer Ablauf, Regeln oder Zonen..."
+                            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-amber-500"></textarea>
+                    </div>
+
+                    <div class="sm:col-span-2">
+                        <label for="new-coaching" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Coaching-Punkte (durch Komma trennen)</label>
+                        <input type="text" id="new-coaching" placeholder="z.B. Tempo im Passspiel, Scannen, Klare Kommandos"
+                            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-slate-100 focus:outline-none focus:border-amber-500">
+                    </div>
+
+                    <div class="sm:col-span-2">
+                        <label for="new-diagram-preset" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Passende Aufbau-Skizze</label>
+                        <select id="new-diagram-preset" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-slate-100 focus:outline-none focus:border-amber-500">
+                            <option value="rondo_6v2">Rondo 6v2 + Anspieler im Quadrat</option>
+                            <option value="triangle_psg">Passdreieck mit Klatschen, Nachgehen &amp; Laufweg</option>
+                            <option value="pressing_build">Spielaufbau gegen Pressing (TW, 2 Minitore)</option>
+                            <option value="three_zones">3-Zonen-Spiel (Verteidigung, 2x Mittelfeld, Angriff · IV→6→10)</option>
+                            <option value="tournament_2v2">Turnier 2v2 / Minitore-Felder</option>
+                            <option value="circuit_5">Zirkel / Parcours mit Slalom, Leiter &amp; Abschluss</option>
+                            <option value="corner_var7">Standards: Ecke offensiv auf 1. Pfosten</option>
+                            <option value="transition_3v2">Umschalten &amp; Abschluss (Großtor + Konter-Minitore)</option>
+                            <option value="fullgame_pitch">Spielform / Abschlussspiel auf dem Feld</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="pt-2 flex items-center justify-end gap-3 border-t border-slate-800">
+                    <button type="button" onclick="closeCreateModal()"
+                        class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs sm:text-sm font-semibold transition">
+                        Abbrechen
+                    </button>
+                    <button type="submit"
+                        class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-extrabold text-xs sm:text-sm transition flex items-center gap-2">
+                        <i class="fa-solid fa-floppy-disk"></i>
+                        <span>Als „Meine Übung“ speichern</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL 3: DRILL DETAIL & LARGE SVG SKETCH ==================== -->
+    <div id="detail-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/85 backdrop-blur-sm p-4 no-print">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-4xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-800 flex items-center justify-between gap-3">
+                <div class="min-w-0">
+                    <div id="detail-badges" class="flex items-center gap-1.5 flex-wrap mb-1"></div>
+                    <h3 id="detail-title" class="text-lg font-extrabold text-white truncate">Übungsdetails</h3>
+                </div>
+                <button type="button" onclick="closeDetailModal()"
+                    class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white flex items-center justify-center transition shrink-0">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div id="detail-body" class="p-6 overflow-y-auto space-y-4"></div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * Vollständiger Katalog:
+         * - source: 'mine' -> Übungen aus deinen Unterlagen (Training 1 & Training 2) sowie eigene Einträge
+         * - source: 'ai'   -> Neu entwickelte Übungen im Trainingsstil
+         * - diagramType: Individuelle Skizze passend zur jeweiligen Übung
+         */
+        const INITIAL_DRILLS = [
+            // ==================== MEINE ÜBUNGEN: ERWÄRMUNG ====================
+            {
+                id: 'mine-wu-spieltag-dehnen',
+                source: 'mine',
+                originTag: 'Training 1 & 2 · Spieltag-Einstieg',
+                diagramType: 'warmup_spieltag',
+                title: 'Spieltag-Erwärmung & Dehnen',
+                phase: 'Erwärmung',
+                focus: 'Passspiel & Technik',
+                minPlayers: 4,
+                maxPlayers: 28,
+                minGK: 0,
+                maxGK: 4,
+                duration: 12,
+                preferTwoFields: false,
+                setup: 'Ganzer Platz verfügbar; lockere Einlaufrunden, dynamisches Dehnen/Mobilisieren und erste Ballkontakte in Kleingruppen.',
+                description: 'Ruhiger Einstieg wie am Spieltag inklusive Dehnen, Mobilisation und ersten lockeren Ballkontakten.',
+                coaching: ['Steigerung des Tempos von locker zu dynamisch', 'Saubere Bewegungsausführung beim Dehnen', 'Körperspannung und Fokus aufbauen']
+            },
+            {
+                id: 'mine-wu-3-runden-laufabc-dehnen',
+                source: 'mine',
+                originTag: 'Training 2 (28.07.26) & Training 1 (10.09.26)',
+                diagramType: 'lauf_abc',
+                title: '3 Runden Einlaufen, Lauf-ABC & Dehnen',
+                phase: 'Erwärmung',
+                focus: 'Standards & Physis',
+                minPlayers: 4,
+                maxPlayers: 28,
+                minGK: 0,
+                maxGK: 4,
+                duration: 15,
+                preferTwoFields: true,
+                setup: 'Bahnen auf dem ganzen Platz mit Hütchen/Stangen; 3 Runden inkl. Skippings, Sidesteps, Anfersen, Kniehebelauf, Strecksprüngen & Dehnen.',
+                description: '3 lockere Runden zum Einstieg kombiniert mit Lauf-ABC (Skippings, Sidesteps, Anfersen, Kniehebelauf, Strecksprünge) und Dehnen.',
+                coaching: ['Frequenz vor Raumgewinn im Lauf-ABC', 'Aktiver Armeinsatz und aufrechte Haltung', 'Nach den Sprints/Bahnen sauber durchatmen und dehnen']
+            },
+            {
+                id: 'mine-wu-mobilisation-passdreieck',
+                source: 'mine',
+                originTag: 'Training 1 (30.07.26)',
+                diagramType: 'triangle_psg',
+                title: 'Mobilisation & Pass-Aktivierung im Dreieck',
+                phase: 'Erwärmung',
+                focus: 'Passspiel & Technik',
+                minPlayers: 6,
+                maxPlayers: 28,
+                minGK: 0,
+                maxGK: 4,
+                duration: 12,
+                preferTwoFields: true,
+                setup: 'Auf dem ganzen Platz lockeres Dribbeln (20x20 m, links/rechts) sowie Passdreiecke mit Nachlaufen zur Aktivierung.',
+                description: 'Kombiniert kurzes Andribbeln (links/rechts) mit Mobilisation und Pass-Aktivierung in Dreiecken mit Nachlaufen.',
+                coaching: ['Beide Füße beim Dribbeln und Passen einsetzen', 'Nach dem Pass zügig nachrücken', 'Sauberer Rhythmus von Beginn an']
+            },
+            {
+                id: 'mine-wu-handball-2-tore',
+                source: 'mine',
+                originTag: 'Training 1 (11.08.26)',
+                diagramType: 'handball_2goals',
+                title: 'Spieltag-Erwärmung + Dehnen & Handball auf 2 Tore',
+                phase: 'Erwärmung',
+                focus: 'Umschalten & Spielformen',
+                minPlayers: 6,
+                maxPlayers: 28,
+                minGK: 0,
+                maxGK: 4,
+                duration: 12,
+                preferTwoFields: false,
+                setup: 'Feld auf dem ganzen Platz mit 2 Toren/Minitoren; Spieltag-Warm-up & Dehnen sowie Handballspiel auf die beiden Tore.',
+                description: 'Aktiviert den gesamten Kader über Spieltag-Erwärmung, Dehnen und ein lockeres Handballspiel auf 2 Tore.',
+                coaching: ['Freilaufen in freie Räume ohne Ball', 'Klare Kommunikation im Team', 'Dosierte Zweikämpfe in der Aufwärmphase']
+            },
+
+            // ==================== MEINE ÜBUNGEN: HAUPTTEIL ====================
+            {
+                id: 'mine-ht-pass-lauf-ablage',
+                source: 'mine',
+                originTag: 'Training 2 (Seite 3)',
+                diagramType: 'pass_layoff_20x20',
+                title: 'Pass & Lauf mit Ablage (20x20 m)',
+                phase: 'Hauptteil',
+                focus: 'Passspiel & Technik',
+                minPlayers: 6,
+                maxPlayers: 28,
+                minGK: 0,
+                maxGK: 4,
+                duration: 15,
+                preferTwoFields: true,
+                setup: 'Feld 20x20 m mit Hütchen und Bällen; Doppelpass außen, schneller zweiter Ball in die Mitte, steile Bälle diagonal.',
+                description: 'Außen Doppelpass spielen, den zweiten Ball schnell ins Zentrum verlagern und steil/diagonal anspielen.',
+                coaching: ['Kommunikation einfordern ("Klatsch", "Dreh", "Steil")', 'Scharfer Flachpass in den Fuß', 'Nach dem Pass sofort ins Tempo gehen']
+            },
+            {
+                id: 'mine-ht-passdreieck-nachgehen',
+                source: 'mine',
+                originTag: 'Training 1 (01.10.26)',
+                diagramType: 'triangle_follow',
+                title: 'Passdreieck mit Nachgehen & Richtungswechsel',
+                phase: 'Hauptteil',
+                focus: 'Passspiel & Technik',
+                minPlayers: 6,
+                maxPlayers: 28,
+                minGK: 0,
+                maxGK: 4,
+                duration: 15,
+                preferTwoFields: true,
+                setup: 'Passdreieck (15x20 m oder 25x20 m) auf dem ganzen Platz mit Hütchen und Bällen; Passer geht dem Ball nach inkl. Richtungswechsel.',
+                description: 'Passdreieck auf 15x20 m oder 25x20 m: Nach dem Zuspiel geht der Passer dem Ball nach inklusive Richtungswechsel.',
+                coaching: ['Richtungswechsel explosiv ansetzen', 'Passschärfe und offene Stellung zur Ballannahme', 'Laufwege klar abstimmen']
+            },
+            {
+                id: 'mine-ht-passdreieck-psg',
+                source: 'mine',
+                originTag: 'Training 1 (22.09.26 & 13.08.26)',
+                diagramType: 'triangle_psg',
+                title: 'Passdreieck PSG (6 Hütchen x2)',
+                phase: 'Hauptteil',
+                focus: 'Passspiel & Technik',
+                minPlayers: 6,
+                maxPlayers: 28,
+                minGK: 0,
+                maxGK: 4,
+                duration: 15,
+                preferTwoFields: true,
+                setup: 'Aufbau mit 6 Hütchen (x2) auf dem ganzen Platz; Start unten, Pass mit Klatschen in die Mitte, außen 2 Pässe & 1 Position weiterrücken.',
+                description: 'Start unten mit Pass und Klatschen/Ablage in die Mitte; außen werden 2 Pässe gespielt und danach 1 Position weitergerückt.',
+                coaching: ['Sauberes Klatschen/Ablegen im Zentrum', 'Außen 2 schnelle Pässe ohne Stocken', 'Sofortiges Nachrücken auf die nächste Position']
+            },
+            {
+                id: 'mine-ht-kompakt-zentrum-6v3',
+                source: 'mine',
+                originTag: 'Training 2 (Seite 3)',
+                diagramType: 'compact_6v3',
+                title: 'Kompakt im Zentrum verteidigen (6 vs. 3 + Außenanspieler)',
+                phase: 'Hauptteil',
+                focus: 'Spielaufbau & Pressing',
+                minPlayers: 10,
+                maxPlayers: 28,
+                minGK: 0,
+                maxGK: 4,
+                duration: 15,
+                preferTwoFields: true,
+                setup: 'Feld 22x18 m mit Leiben, Hütchen und Bällen; 6 vs. 3 mit Außenanspieler, ca. 3 Min. pro Durchgang.',
+                description: 'Ballbesitzendes Team braucht z. B. 6 Pässe; das 3er-Team verteidigt kompakt im Zentrum, nach Ballverlust schneller Richtungswechsel.',
+                coaching: ['Zentrum eng halten und Passwege schließen', 'Bei Ballgewinn sofort klare Lösung suchen', 'Tempo und Positionsspiel im Ballbesitz']
+            },
+            {
+                id: 'mine-ht-aussenbahn-stuermer-wandspieler',
+                source: 'mine',
+                originTag: 'Training 2 (Seiten 3–4)',
+                diagramType: 'wing_wall_3v3',
+                title: 'Außenbahn & Stürmer einbinden (3 vs. 3 + Wandspieler)',
+                phase: 'Hauptteil',
+                focus: 'Spielaufbau & Pressing',
+                minPlayers: 7,
+                maxPlayers: 28,
+                minGK: 0,
+                maxGK: 4,
+                duration: 15,
+                preferTwoFields: true,
+                setup: 'Kleinfeld auf dem ganzen Platz mit 2 Minitoren (bzw. Tor + markierten Außenzonen); 3 vs. 3 plus Wandspieler.',
+                description: 'Wandspieler muss vor dem Abschluss angespielt werden und hat freies Spiel; Außenzonen markieren und gezielt einbinden.',
+                coaching: ['Wandspieler frühzeitig anspielen und hinterlaufen', 'Außenzonen aktiv nutzen', 'Nach Ablage sofort Richtung Tor/Minitore ziehen']
+            },
+            {
+                id: 'mine-ht-aufbau-hohes-pressing',
+                source: 'mine',
+                originTag: 'Training 1 (29.09.26)',
+                diagramType: 'pressing_build',
+                title: 'Spielaufbau gegen hohes Pressing (40x35 m)',
+                phase: 'Hauptteil',
+                focus: 'Spielaufbau & Pressing',
+                minPlayers: 11,
+                maxPlayers: 28,
+                minGK: 1,
+                maxGK: 4,
+                duration: 20,
+                preferTwoFields: false,
+                setup: 'Feld ca. 40x35 m auf dem ganzen Platz: Torhüter an der Grundlinie, gegenüber 2 Minitore (12 m Abstand); Aufbauteam vs. Pressing-Team, Runden à 1 Min.',
+                description: 'Jeder Angriff startet beim Torhüter. Das Pressing-Team läuft sofort an (Gewinn innerhalb von 10 Sek. = Treffer); bei Aus zurück zum TW.',
+                coaching: ['Anspielwinkel und Staffelung im Spielaufbau', 'Unter hohem Druck sauber bleiben und verlagern', 'Pressing-Team: gemeinsam anlaufen und 10-Sek.-Fenster nutzen']
+            },
+            {
+                id: 'mine-ht-3-zonen-spiel',
+                source: 'mine',
+                originTag: 'Training 1 (01.10.26)',
+                diagramType: 'three_zones',
+                title: '3-Zonen-Spiel (IV → 6er → 10er)',
+                phase: 'Hauptteil',
+                focus: 'Spielaufbau & Pressing',
+                minPlayers: 8,
+                maxPlayers: 28,
+                minGK: 0,
+                maxGK: 4,
+                duration: 20,
+                preferTwoFields: false,
+                setup: 'Spielfeld auf dem ganzen Platz in 3 Zonen geteilt: Verteidigung, doppelt so großes Mittelfeld und Angriff.',
+                description: 'Zonenspiel mit doppelt großem Mittelfeld: Punkte gibt es nur bei geordnetem Spielaufbau über IV → 6er → 10er.',
+                coaching: ['Saubere Verbindung über die Achse IV → 6er → 10er', 'Mittelfeldraum geschickt besetzen', 'Richtigen Moment für den Vertikalpass wählen']
+            },
+            {
+                id: 'mine-ht-rondo-6v2-2-innenspieler',
+                source: 'mine',
+                originTag: 'Training 1 (29.09.26)',
+                diagramType: 'rondo_6v2',
+                title: 'Rondo 6 vs. 2 + 2 Anspieler (20x20 m)',
+                phase: 'Hauptteil',
+                focus: 'Passspiel & Technik',
+                minPlayers: 10,
+                maxPlayers: 28,
+                minGK: 0,
+                maxGK: 4,
+                duration: 15,
+                preferTwoFields: true,
+                setup: 'Feld 20x20 m auf dem ganzen Platz; 6 vs. 2 plus 2 Anspieler/Innenspieler; 8 Pässe = 1 Punkt.',
+                description: 'Rondo-Variante auf 20x20 m mit 6 vs. 2 und 2 Anspielern; 8 gespielte Pässe ergeben 1 Punkt.',
+                coaching: ['Anspieler aktiv in Kombinationen einbinden', 'Vor Ballerhalt scannen', 'Schnelles Verarbeiten unter Druck']
+            },
+            {
+                id: 'mine-ht-3v3-4v4-trainingstore',
+                source: 'mine',
+                originTag: 'Training 1 (22.09.26)',
+                diagramType: 'training_goals_3v3',
+                title: 'Spielform 3 vs. 3 / 4 vs. 4 auf Trainingstore mit freien Spielern',
+                phase: 'Hauptteil',
+                focus: 'Umschalten & Spielformen',
+                minPlayers: 7,
+                maxPlayers: 28,
+                minGK: 0,
+                maxGK: 4,
+                duration: 18,
+                preferTwoFields: true,
+                setup: 'Kleinfeld auf dem ganzen Platz auf Trainingstore mit 1–2 freien Spielern; danach Feld vergrößern.',
+                description: '3 vs. 3 oder 4 vs. 4 auf Trainingstore mit 1–2 freien Spielern, anschließend Vergrößerung des Feldes.',
+                coaching: ['Freie Spieler konsequent als Überzahl nutzen', 'Breite und Tiefe des Feldes ausspielen', 'Schnelles Umschalten nach Ballverlust']
+            },
+            {
+                id: 'mine-ht-ueberzahl-1v1-1v2-2v2',
+                source: 'mine',
+                originTag: 'Training 1 (24.09.26)',
+                diagramType: 'overloads_1v1_2v2',
+                title: 'Überzahlspiel inkl. Abschluss (Frei → 1v1 → 1v2 → 2v2)',
+                phase: 'Hauptteil',
+                focus: 'Torschuss & Abschluss',
+                minPlayers: 6,
+                maxPlayers: 28,
+                minGK: 1,
+                maxGK: 4,
+                duration: 18,
+                preferTwoFields: true,
+                setup: 'Großes Tor mit Torhüter auf dem ganzen Platz; Steigerung von freiem Abschluss über 1v1 und 1v2 zu 2v2.',
+                description: 'Überzahlspiel mit Abschluss: Start mit freiem Abschluss, dann 1 vs. 1, 1 vs. 2 und 2 vs. 2 inklusive Flanken/Ecken.',
+                coaching: ['Entschlossener Abschluss nach Dribbling oder Pass', 'In Unterzahl Tor schützen und verzögern', '2v2 sauber mit Tempo ausspielen']
+            },
+            {
+                id: 'mine-ht-3v3-anspieler-abschlussaktion',
+                source: 'mine',
+                originTag: 'Training 1 (17.08.26)',
+                diagramType: 'finish_coach_action',
+                title: 'Spielform 3 vs. 3 + Anspieler & Abschluss-Aktion',
+                phase: 'Hauptteil',
+                focus: 'Torschuss & Abschluss',
+                minPlayers: 7,
+                maxPlayers: 28,
+                minGK: 1,
+                maxGK: 4,
+                duration: 18,
+                preferTwoFields: true,
+                setup: 'Kleinfeld auf dem ganzen Platz mit Anspielern (Wechsel auf Anspieler nach Tor, ggf. 1 freier Spieler) + Abschlussaktion mit Coach.',
+                description: '3 vs. 3 + Anspieler kombiniert mit Abschlussaktion: erster Ball vom Coach zur Annahme & Abschluss, danach Doppelpass-Aktion.',
+                coaching: ['Saubere erste Ballkontrolle zum Abschluss', 'Nach Doppelpass sofort in die Abschlussposition', 'Aktive Anspieler bieten immer Winkel']
+            },
+            {
+                id: 'mine-ht-turnier-2v2-1v1',
+                source: 'mine',
+                originTag: 'Training 1 (18.08.26)',
+                diagramType: 'tournament_2v2',
+                title: 'Turnier 2 vs. 2 auf Minitore (18x12 m, 2–3 Felder) & 1v1',
+                phase: 'Hauptteil',
+                focus: 'Umschalten & Spielformen',
+                minPlayers: 8,
+                maxPlayers: 28,
+                minGK: 0,
+                maxGK: 4,
+                duration: 20,
+                preferTwoFields: true,
+                setup: '2–3 Felder à 18x12 m auf dem ganzen Platz mit je 2 Minitoren inkl. Auf-/Abstieg (erstes Tor gewinnt); dazu 1v1 + Abschluss.',
+                description: '2 vs. 2 auf Minitore in 2–3 Feldern mit Auf- und Abstieg (erstes Tor gewinnt) sowie 1 vs. 1 + Abschluss auf großes Tor.',
+                coaching: ['Volles Tempo ab dem ersten Ballkontakt', 'Schnelles Umschalten bei Ballverlust', 'Gezielter Abschluss auf die Minitore']
+            },
+            {
+                id: 'mine-ht-spielaufbau-7v5-8v6',
+                source: 'mine',
+                originTag: 'Training 1 (01.10.26)',
+                diagramType: 'build_big_2mini',
+                title: 'Spielaufbau (7v5 / 8v6) auf 1 Großtor + 2 Minitore',
+                phase: 'Hauptteil',
+                focus: 'Spielaufbau & Pressing',
+                minPlayers: 10,
+                maxPlayers: 28,
+                minGK: 1,
+                maxGK: 4,
+                duration: 20,
+                preferTwoFields: false,
+                setup: 'Auf dem ganzen Platz mit 1 großem Tor (mit Torhüter) und 2 kleinen Toren/Minitoren; Überzahl- vs. Unterzahlteam.',
+                description: 'Spielaufbau in Überzahl (7 vs. 5 oder 8 vs. 6) auf ein großes Tor, während das verteidigende Team auf zwei kleine Tore kontert.',
+                coaching: ['Überzahl über den freien Mann ausspielen', 'Konterabsicherung auf die beiden kleinen Tore', 'Saubere Passschärfe im Aufbau']
+            },
+            {
+                id: 'mine-ht-rondo-flanke-abschluss',
+                source: 'mine',
+                originTag: 'Training 1 (13.08.26)',
+                diagramType: 'rondo_flank_finish',
+                title: 'Rondo + Flugball nach außen + Flanke & Abschluss',
+                phase: 'Hauptteil',
+                focus: 'Torschuss & Abschluss',
+                minPlayers: 8,
+                maxPlayers: 28,
+                minGK: 1,
+                maxGK: 4,
+                duration: 20,
+                preferTwoFields: false,
+                setup: 'Start mit 6 vs. 2 im Rondo auf dem ganzen Platz, Flugball nach außen, Stürmer zieht nach innen, AV überläuft & flankt.',
+                description: 'Aus dem 6-vs.-2-Rondo folgt ein Flugball nach außen; der Stürmer zieht nach innen, der AV überläuft und flankt zum Abschluss.',
+                coaching: ['Präziser Flugball in den Lauf', 'Timing zwischen Stürmer-Einlaufen und Flanke', 'Entschlossener Abschluss auf das Tor']
+            },
+            {
+                id: 'mine-ht-5v5-zonen-rondo-neu',
+                source: 'mine',
+                originTag: 'Training 1 (11.08.26)',
+                diagramType: 'zones_5v5_4mini',
+                title: '5 vs. 5 in Zonen (4 Minitore) & Rondo neuer Art',
+                phase: 'Hauptteil',
+                focus: 'Umschalten & Spielformen',
+                minPlayers: 10,
+                maxPlayers: 28,
+                minGK: 0,
+                maxGK: 4,
+                duration: 18,
+                preferTwoFields: true,
+                setup: '4 Minitore + 12 Hütchen (2 vs. 2 vor den Toren, 3 vs. 3 bzw. 4 vs. 4 in der Mitte) sowie Rondo neuer Art mit 8 Hütchen auf dem ganzen Platz.',
+                description: 'Kombiniert Zonenspiel auf 4 Minitore (2v2 in den Abschlusszonen, 3v3/4v4 im Zentrum) mit dem Rondo neuer Art (8 Hütchen).',
+                coaching: ['Zonenbesetzung und schnelles Verlagern', 'Saubere Passkombinationen im Zentrum', 'Konsequenter Abschluss auf die Minitore']
+            },
+            {
+                id: 'mine-ht-1v1-sprint-tempowechsel',
+                source: 'mine',
+                originTag: 'Training 1 (11.08.26)',
+                diagramType: 'sprint_1v1_tempo',
+                title: '1 vs. 1 Sprint + Finish & Tempowechsel-Bahnen',
+                phase: 'Hauptteil',
+                focus: 'Standards & Physis',
+                minPlayers: 4,
+                maxPlayers: 28,
+                minGK: 0,
+                maxGK: 4,
+                duration: 16,
+                preferTwoFields: true,
+                setup: '2 Hütchen + 2 Stangen + 2 Tore für 1-vs.-1-Sprint-Abschlüsse sowie 25–30 m Tempowechsel-Bahnen (~80 % Tempo, Richtungswechsel) auf dem ganzen Platz.',
+                description: 'Verbindet 1-gegen-1-Sprint-Abschlüsse mit Tempowechsel-Bahnen (25–30 m, ca. 80 % Tempo, Richtungswechsel).',
+                coaching: ['Explosiver Antritt ins 1-gegen-1', 'Sauberer Richtungswechsel bei hohem Tempo', 'Körperkontrolle beim Abschluss']
+            },
+            {
+                id: 'mine-ht-pass-gegnerdruck-3v3-2v2',
+                source: 'mine',
+                originTag: 'Training 1 (06.08.26)',
+                diagramType: 'pressure_3v3_2v2',
+                title: 'Pass unter Gegnerdruck (3v3 + 2 Anspieler) & 2v2 Minitore',
+                phase: 'Hauptteil',
+                focus: 'Umschalten & Spielformen',
+                minPlayers: 8,
+                maxPlayers: 28,
+                minGK: 0,
+                maxGK: 4,
+                duration: 18,
+                preferTwoFields: true,
+                setup: 'Feld 25x20 m (3v3 mit 2 Anspielern) und 20x15 m (2v2 auf Minitore, 2 Felder; Gewinner bleibt, Tor in 3–5 Sek. nach Ballgewinn zählt doppelt).',
+                description: 'Passspiel unter Gegnerdruck im 3 vs. 3 mit 2 Anspielern und 2-vs.-2-Duelle auf Minitore mit Bonus für schnellen Abschluss nach Ballgewinn.',
+                coaching: ['Ruhe am Ball unter Gegnerdruck', 'Anspieler klug einbinden', 'Nach Ballgewinn sofort umschalten']
+            },
+            {
+                id: 'mine-ht-6v6-2-neutrale',
+                source: 'mine',
+                originTag: 'Training 1 (06.08.26)',
+                diagramType: 'game_6v6_2jokers',
+                title: 'Spielform 6 vs. 6 + 2 Neutrale (6er/10er · 45x35 m)',
+                phase: 'Hauptteil',
+                focus: 'Spielaufbau & Pressing',
+                minPlayers: 12,
+                maxPlayers: 28,
+                minGK: 1,
+                maxGK: 4,
+                duration: 20,
+                preferTwoFields: false,
+                setup: 'Feld ca. 45x35 m auf dem ganzen Platz; 6 vs. 6 plus 2 Neutrale (6er/10er); Treffer zählt erst nach mind. 4 Pässen.',
+                description: 'Treffer zählt erst nach mindestens 4 Pässen; nach Ballverlust bleiben 5–8 Sekunden Zeit zum Zurückerobern, sonst Tor für den Gegner.',
+                coaching: ['Mindestens 4 Pässe sauber aufbauen', 'Nach Ballverlust 5–8 Sek. konsequent gegenpressen', '6er/10er als Spielgestalter nutzen']
+            },
+            {
+                id: 'mine-ht-def-3v2-ballwechsel',
+                source: 'mine',
+                originTag: 'Training 1 (04.08.26)',
+                diagramType: 'def_3v2_switch',
+                title: 'Defensives 3 vs. 2 (15x20 m) & Ballwechsel-Torschuss',
+                phase: 'Hauptteil',
+                focus: 'Torschuss & Abschluss',
+                minPlayers: 6,
+                maxPlayers: 28,
+                minGK: 1,
+                maxGK: 4,
+                duration: 18,
+                preferTwoFields: true,
+                setup: 'Feld 15x20 m (3 Stangen, 8 Hütchen) für defensives 3v2 + 50x20 m Feld (8 Hütchen, 2 Stangen) für Ballwechsel & Torschuss auf dem ganzen Platz.',
+                description: 'Angreifer bleiben auf ihrer Seite und wollen durch die hinteren Tore, Verteidiger sichern kompakt; dazu Doppelpässe in der Mitte und Torschuss auf Kommando.',
+                coaching: ['Kompaktheit und Absicherung im 3-gegen-2', 'Klare Kommandos bei Doppelpass & Wechsel', 'Zielgerichteter Abschluss auf das Tor']
+            },
+            {
+                id: 'mine-ht-technik-reaktions-parcours',
+                source: 'mine',
+                originTag: 'Training 1 (04.08.26)',
+                diagramType: 'tech_parcours',
+                title: 'Technik- & Reaktionsparcours (Annahme, Dribbling, Finish)',
+                phase: 'Hauptteil',
+                focus: 'Passspiel & Technik',
+                minPlayers: 6,
+                maxPlayers: 28,
+                minGK: 1,
+                maxGK: 4,
+                duration: 20,
+                preferTwoFields: true,
+                setup: 'Stationen auf dem ganzen Platz: Ballannahme (15x12 m, 4 Farben), Chaos-Dribbling (16x12 m, 2 Minitore), Hütchentore, 5x5 m Aufdrehen, Reaktionssprints, Kontakt unter Druck, Hinterlaufen, Flugball & 18x16 m Finish (max. 2 Kontakte).',
+                description: 'Vielseitiger Parcours mit Ballannahme, Chaos-Dribbling, Pass durch Hütchentore, Aufdrehen, Reaktionssprints, Flugball-Kontrolle und Abschluss mit max. 2 Kontakten.',
+                coaching: ['Ersten Kontakt sauber in die Spielrichtung legen', 'Auf Signale (Farbe/Nummer/Zuspiel) blitzschnell reagieren', 'Abschluss mit max. 2 Kontakten präzise setzen']
+            },
+            {
+                id: 'mine-ht-umschalten-3v2-8sek',
+                source: 'mine',
+                originTag: 'Training 1 (30.07.26)',
+                diagramType: 'transition_3v2',
+                title: 'Umschalten & Torabschluss (3 vs. 2 in max. 8 Sek.)',
+                phase: 'Hauptteil',
+                focus: 'Umschalten & Spielformen',
+                minPlayers: 6,
+                maxPlayers: 28,
+                minGK: 1,
+                maxGK: 4,
+                duration: 18,
+                preferTwoFields: true,
+                setup: 'Feld ca. 25–30 x 20–25 m auf dem ganzen Platz mit Tor + TW (ggf. Konter-Minitore); Angriff nach Start/Ballgewinn in max. 8 Sekunden.',
+                description: 'Schnelles 3 vs. 2 auf 25–30 x 20–25 m mit Zeitlimit (max. 8 Sekunden bis zum Abschluss) und optionalen Konter-Minitoren.',
+                coaching: ['Sofortiger vertikaler Auftakt nach Ballgewinn', 'Breite und Tiefe im 3-gegen-2 nutzen', 'Abschluss innerhalb von 8 Sekunden suchen']
+            },
+            {
+                id: 'mine-ht-spielform-umschalten-6v6-7v7',
+                source: 'mine',
+                originTag: 'Training 1 (30.07.26)',
+                diagramType: 'transition_6v6_7v7',
+                title: 'Spielform mit Umschalten (6v6 / 7v7 · 10 Sek. & Tiefe)',
+                phase: 'Hauptteil',
+                focus: 'Umschalten & Spielformen',
+                minPlayers: 12,
+                maxPlayers: 28,
+                minGK: 1,
+                maxGK: 4,
+                duration: 22,
+                preferTwoFields: false,
+                setup: 'Ganzer Platz (ca. 50x40 m oder angepasstes Feld); 6 vs. 6 bzw. 7 vs. 7; 10 Sek. Umschaltzeit nach Ballgewinn, Angriff über Außenzonen.',
+                description: 'Spielform mit Umschaltspiel nach Ballgewinn (10 Sek. Zeitfenster); Tore zählen doppelt nach Pass in die Tiefe, Angriff über Außenzonen.',
+                coaching: ['Schnelles Umschalten nach Balleroberung', 'Außenzonen aktiv bespielen', 'Tiefe Zuspiele zum richtigen Zeitpunkt']
+            },
+            {
+                id: 'mine-ht-16m-sprints',
+                source: 'mine',
+                originTag: 'Training 2 (Seite 1) & Training 1 (04.08.26)',
+                diagramType: 'sprints_16m',
+                title: '16-Meter-Sprints (20 Sek. Sprints / 20 Sek. Pause)',
+                phase: 'Hauptteil',
+                focus: 'Standards & Physis',
+                minPlayers: 4,
+                maxPlayers: 28,
+                minGK: 0,
+                maxGK: 4,
+                duration: 15,
+                preferTwoFields: true,
+                setup: '16-Meter-Sprintstrecken auf dem ganzen Platz (4–8 Hütchen); 20 Sek. so viele Wiederholungen wie möglich, 20 Sek. Pause, 6–8 Wiederholungen.',
+                description: 'In 20 Sekunden so viele 16-Meter-Sprints wie möglich absolvieren, danach 20 Sekunden Pause; insgesamt 6–8 Wiederholungen.',
+                coaching: ['Maximaler Antritt aus jedem Wendepunkt', 'Pause von 20 Sekunden sauber einhalten', 'Saubere Lauftechnik bis zur letzten Wiederholung']
+            },
+            {
+                id: 'mine-ht-zirkeltraining-5-stationen',
+                source: 'mine',
+                originTag: 'Training 2 (Seiten 6–7)',
+                diagramType: 'circuit_5',
+                title: 'Zirkeltraining (5 Stationen, je 3–4 Min.)',
+                phase: 'Hauptteil',
+                focus: 'Standards & Physis',
+                minPlayers: 6,
+                maxPlayers: 28,
+                minGK: 0,
+                maxGK: 4,
+                duration: 20,
+                preferTwoFields: true,
+                setup: '5 Stationen à 3–4 Min. auf dem ganzen Platz: 2.1 Dribbling-Slalom (4–6 Hütchen, 1,5 m + Stange), 2.2 Pass auf Minitore (8–12 m), 2.3 Koordinationsleiter + 5–10 m Trab, 2.4 Torabschluss frontal/seitlich, 2.5 Kleinfeld (8x20 m) mit 2 Minitoren & 1v1.',
+                description: 'Parcours über 5 Stationen (je 3–4 Min.): Dribbling-Slalom mit Fußwechsel, Passspiel auf Minitore (8–12 m), Koordinationsleiter + Trab, Torabschluss und Kleinfeld-Zweikampf (8x20 m, 2 Minitore).',
+                coaching: ['Hohe Qualität an jeder einzelnen Station', 'Schneller und geordneter Stationswechsel', 'Körperspannung bei Lauf- und Abschlussstationen']
+            },
+            {
+                id: 'mine-ht-ecke-offensive-var7',
+                source: 'mine',
+                originTag: 'Training 2 (Seite 5) & Training 1 (06.08.26)',
+                diagramType: 'corner_var7',
+                title: 'Standards: Ecke offensiv (Variante 7 – 1. Pfosten)',
+                phase: 'Hauptteil',
+                focus: 'Standards & Physis',
+                minPlayers: 8,
+                maxPlayers: 28,
+                minGK: 1,
+                maxGK: 4,
+                duration: 15,
+                preferTwoFields: false,
+                setup: 'Strafraum & Tor auf dem ganzen Platz: 1 Schütze, 3–4 Spieler im Strafraum, 1 Rückraum, 1–2 Restabsicherung gegen TW + 4–5 Verteidiger.',
+                description: 'Offensiver Eckball (Variante 7) auf den ersten Pfosten mit kurzem Anspiel, Freiblocker, Einlaufen zum Abschluss und Restabsicherung.',
+                coaching: ['Präzise Ecke auf den ersten Pfosten', 'Freiblocker und Einlaufwege klar abstimmen', 'Restabsicherung steht von Beginn an']
+            },
+
+            // ==================== MEINE ÜBUNGEN: ABSCHLUSSSPIEL ====================
+            {
+                id: 'mine-fin-abschlussspiel-klassisch',
+                source: 'mine',
+                originTag: 'Training 1 & 2 · Abschlussspiel',
+                diagramType: 'fullgame_pitch',
+                title: 'Abschlussspiel',
+                phase: 'Abschlussspiel',
+                focus: 'Umschalten & Spielformen',
+                minPlayers: 4,
+                maxPlayers: 28,
+                minGK: 0,
+                maxGK: 4,
+                duration: 20,
+                preferTwoFields: false,
+                setup: 'Ganzer Platz mit passenden Toren/Minitoren; bei ungerader Zahl 1 Joker/Anspieler oder fliegende Wechsel.',
+                description: 'Abschlussspiel auf dem ganzen Platz mit freiem Spiel oder klaren Zusatzregeln zum Abschluss der Einheit.',
+                coaching: ['Inhalte aus dem Hauptteil im Spiel umsetzen', 'Klare Kommunikation und Spielfreude', 'Volles Engagement bis zum Ende']
+            },
+            {
+                id: 'mine-fin-abschlussspiel-mittellinie-tiefe',
+                source: 'mine',
+                originTag: 'Training 1 (13.08.26, 11.08.26 & 30.07.26)',
+                diagramType: 'fullgame_midline',
+                title: 'Abschlussspiel („Alle über die Mittellinie“ · Tiefe & 10er)',
+                phase: 'Abschlussspiel',
+                focus: 'Spielaufbau & Pressing',
+                minPlayers: 6,
+                maxPlayers: 28,
+                minGK: 0,
+                maxGK: 4,
+                duration: 20,
+                preferTwoFields: false,
+                setup: 'Ganzer Platz; alle Spieler über die Mittellinie/Hälfte, max. 3 Kontakte; Tore zählen doppelt nach Pass in die Tiefe oder über den 10er.',
+                description: 'Abschlussspiel auf dem ganzen Platz mit Regel „Alle über die Mittellinie“; Tore zählen doppelt nach Pass in die Tiefe oder über den 10er.',
+                coaching: ['Gemeinsames Verschieben über die Mittellinie', 'Tiefe Räume und den 10er gezielt anspielen', 'Kompaktheit bei Ballverlust wahren']
+            },
+
+            // ==================== NEU ENTWICKELTE KI-ÜBUNGEN ====================
+            {
+                id: 'ai-wu-rondo-kettenwechsel-5sek',
+                source: 'ai',
+                originTag: 'KI-Entwicklung · Umschalt-Einstieg',
+                diagramType: 'rondo_chain_5s',
+                title: 'Rondo-Kettenwechsel unter Zeitdruck (5 Sek. Umschalten)',
+                phase: 'Erwärmung',
+                focus: 'Umschalten & Spielformen',
+                minPlayers: 8,
+                maxPlayers: 28,
+                minGK: 0,
+                maxGK: 4,
+                duration: 14,
+                preferTwoFields: true,
+                setup: 'Zwei benachbarte Rondo-Felder (ca. 16x16 m) auf dem ganzen Platz mit Hütchen und Bällen.',
+                description: 'Im Rondo (z. B. 5 vs. 2) müssen bei Ballverlust innerhalb von 5 Sekunden Ballgewinn oder Verlagerung ins zweite Feld gelingen; danach sofortiger Start im neuen Feld.',
+                coaching: ['5-Sekunden-Regel nach Ballverlust sofort auslösen', 'Körperorientierung beim ersten Kontakt', 'Schnelle Verlagerung ins Nachbarfeld']
+            },
+            {
+                id: 'ai-ht-rondo-umschalten-4-minitore',
+                source: 'ai',
+                originTag: 'KI-Entwicklung · Rondo & Umschalten',
+                diagramType: 'rondo_4mini',
+                title: 'Rondo-Umschalten auf 4 Minitore',
+                phase: 'Hauptteil',
+                focus: 'Umschalten & Spielformen',
+                minPlayers: 8,
+                maxPlayers: 28,
+                minGK: 0,
+                maxGK: 4,
+                duration: 18,
+                preferTwoFields: true,
+                setup: 'Feld ca. 24x24 m auf dem ganzen Platz mit 4 Minitoren an den Seiten; Rondo in der Mitte, bei Ballgewinn sofortiger Angriff auf eines der 4 Minitore.',
+                description: 'Ballbesitz-Rondo im Zentrum; erobert das Verteidigerteam den Ball, schaltet es sofort auf eines der 4 Minitore um, während das bisherige Ballbesitzteam schnell verteidigt.',
+                coaching: ['Blick nach Ballgewinn sofort auf das freie Minitor', 'Schnelles Rückwärts-Umschalten bei Ballverlust', 'Sauberes Passspiel im Rondo trotz drohenden Umschaltens']
+            },
+            {
+                id: 'ai-ht-positions-verlagerung-3-zonen-druck',
+                source: 'ai',
+                originTag: 'KI-Entwicklung · Spielaufbau & Verlagerung',
+                diagramType: 'vertical_3lanes',
+                title: 'Positions- & Verlagerungsspiel über 3 Zonen mit Außendruck',
+                phase: 'Hauptteil',
+                focus: 'Spielaufbau & Pressing',
+                minPlayers: 10,
+                maxPlayers: 28,
+                minGK: 0,
+                maxGK: 4,
+                duration: 20,
+                preferTwoFields: false,
+                setup: 'Ganzer Platz in 3 Längszonen unterteilt (Links, Mitte, Rechts) mit Hütchen und Minitoren; Außenzonen unter Druck.',
+                description: 'Spielaufbau und Seitenverlagerung über drei Längszonen: Um zu punkten, muss der Ball mit gezieltem Außendruck/Anbieten von einer Außenzone über die Mitte in die gegenüberliegende Außenzone verlagert werden.',
+                coaching: ['Flache und diagonale Verlagerungen mit Tempo', 'Außenzone frühzeitig besetzen und Tiefe anbieten', 'Zentrum als Drehpunkt nutzen']
+            },
+            {
+                id: 'ai-ht-2v2-plus-1-ueberzahl-finishing-tiefenlauf',
+                source: 'ai',
+                originTag: 'KI-Entwicklung · Abschluss & Tiefenlauf',
+                diagramType: 'overload_2v2_plus1',
+                title: '2-gegen-2+1 Überzahl-Finishing mit Tiefenlauf',
+                phase: 'Hauptteil',
+                focus: 'Torschuss & Abschluss',
+                minPlayers: 6,
+                maxPlayers: 28,
+                minGK: 1,
+                maxGK: 4,
+                duration: 18,
+                preferTwoFields: true,
+                setup: 'Zone vor dem Großtor mit Torhüter auf dem ganzen Platz; 2 Angreifer + 1 Überzahlspieler/Anspieler gegen 2 Verteidiger mit klarem Tiefenlauf-Signal.',
+                description: 'Im 2-gegen-2+1 löst ein Ablage- oder Doppelpass-Signal den Tiefenlauf hinter die Kette aus; Abschluss auf den Torhüter mit klarem Zeitfenster.',
+                coaching: ['Tiefenlauf genau im Moment des Zuspiels starten', 'Überzahl (+1) gezielt auf den freien Mann lenken', 'Abschluss mit Überzeugung und Präzision']
+            },
+            {
+                id: 'ai-ht-pressingfalle-fluegel-umschalten',
+                source: 'ai',
+                originTag: 'KI-Entwicklung · Gegenpressing & Flügel',
+                diagramType: 'wing_press_trap',
+                title: 'Pressingfalle auf dem Flügel & schnelles Umschalten',
+                phase: 'Hauptteil',
+                focus: 'Spielaufbau & Pressing',
+                minPlayers: 10,
+                maxPlayers: 28,
+                minGK: 1,
+                maxGK: 4,
+                duration: 20,
+                preferTwoFields: false,
+                setup: 'Feld auf dem ganzen Platz mit markierten Flügel-Pressingzonen, Großtor/Minitoren und Konterzielen.',
+                description: 'Der Ball wird bewusst auf den Flügel gelenkt; dort schließt die Pressinggruppe die Linie und den Rückpass, erzwingt den Ballgewinn und schaltet vertikal um.',
+                coaching: ['Flügel-Pressingfalle gemeinsam zuschnappen lassen', 'Rück- und Querpasswege konsequent zustellen', 'Nach Ballgewinn sofort vertikal nach vorn spielen']
+            },
+            {
+                id: 'ai-ht-3-linien-aufbau-trigger',
+                source: 'ai',
+                originTag: 'KI-Entwicklung · Spielaufbau',
+                diagramType: 'three_lines_build',
+                title: '3-Linien-Spielaufbau mit Pressing-Trigger',
+                phase: 'Hauptteil',
+                focus: 'Spielaufbau & Pressing',
+                minPlayers: 10,
+                maxPlayers: 28,
+                minGK: 1,
+                maxGK: 4,
+                duration: 20,
+                preferTwoFields: false,
+                setup: 'Feld auf dem ganzen Platz in 3 Linien/Zonen unterteilt (Aufbaulinie, Mittelfeldlinie, Angriffsreihe) mit Großtor/Minitoren.',
+                description: 'Das Aufbauteam spielt geordnet durch alle drei Linien nach vorn. Ein Rück- oder Querpass des Gegners dient als Pressing-Trigger zum gemeinsamen Anlaufen.',
+                coaching: ['Trigger (Rück-/Querpass) gemeinsam erkennen', 'Staffelung über drei Linien beibehalten', 'Vertikalpass nach dem Locken des Gegners']
+            },
+            {
+                id: 'ai-ht-halbraum-ueberladung-flanke',
+                source: 'ai',
+                originTag: 'KI-Entwicklung · Angriffsspiel',
+                diagramType: 'halfspace_overload',
+                title: 'Halbraum-Überladung & Flanken-Timing',
+                phase: 'Hauptteil',
+                focus: 'Passspiel & Technik',
+                minPlayers: 8,
+                maxPlayers: 28,
+                minGK: 1,
+                maxGK: 4,
+                duration: 18,
+                preferTwoFields: true,
+                setup: 'Auf dem ganzen Platz Halbräume markieren; Kombination im Halbraum mit Flanke/scharfem Querpass auf 1. Pfosten, Rückraum und 2. Pfosten.',
+                description: 'Überladung im Halbraum durch Kombinationsspiel (Doppelpass/Klatschen), danach Flanke oder flacher Querpass in die Box mit klarer Besetzung von 1. Pfosten, Rückraum und 2. Pfosten.',
+                coaching: ['Halbraum gezielt überladen und kombinieren', 'Strafraum mit 3 Zonen (1. Pfosten, Rückraum, 2. Pfosten) besetzen', 'Flanken- oder Pass-Timing abstimmen']
+            },
+            {
+                id: 'ai-ht-umschalt-stafette-4v3',
+                source: 'ai',
+                originTag: 'KI-Entwicklung · Umschalten',
+                diagramType: 'relay_4v3_goals',
+                title: 'Umschalt-Stafette 4 vs. 3 auf Großtor + Konter-Minitore',
+                phase: 'Hauptteil',
+                focus: 'Umschalten & Spielformen',
+                minPlayers: 8,
+                maxPlayers: 28,
+                minGK: 1,
+                maxGK: 4,
+                duration: 18,
+                preferTwoFields: true,
+                setup: 'Feld ca. 36x28 m auf dem ganzen Platz: 1 Großtor mit TW auf der einen Seite, 2 Konter-Minitore auf der Gegenseite; 4 vs. 3 in Stafetten.',
+                description: 'Nach Ballgewinn muss der Angriff in max. 7 Sekunden auf das Großtor abgeschlossen werden; verliert das 4er-Team den Ball, sichern 3 Spieler sofort die Konter-Minitore.',
+                coaching: ['7-Sekunden-Fenster nach Ballgewinn konsequent nutzen', 'Sofortige Kontersicherung bei Ballverlust', 'Überzahl 4-gegen-3 breit und tief ausspielen']
+            },
+            {
+                id: 'ai-ht-torschuss-1-kontakt-druck',
+                source: 'ai',
+                originTag: 'KI-Entwicklung · Abschluss',
+                diagramType: 'shot_1touch_pressure',
+                title: 'Torschuss-Wettkampf „1 Kontakt & Druck“',
+                phase: 'Hauptteil',
+                focus: 'Torschuss & Abschluss',
+                minPlayers: 6,
+                maxPlayers: 28,
+                minGK: 1,
+                maxGK: 4,
+                duration: 16,
+                preferTwoFields: true,
+                setup: 'Strafraum/Abschlusszone auf dem ganzen Platz mit Torhüter, Zuspielstation und verfolgendem/druckgebendem Verteidiger.',
+                description: 'Angreifer erhält ein Zuspiel unter Zeit- und Verfolgerdruck und muss nach maximal 1–2 Kontakten innerhalb von 4 Sekunden den Abschluss auf den Torhüter suchen.',
+                coaching: ['Schnelle Entscheidung vor dem Ballkontakt', 'Körper geschickt gegen den Verfolger stellen', 'Platzierter Abschluss ins lange oder kurze Eck']
+            },
+            {
+                id: 'ai-ht-defensiv-kompaktheit-6v4',
+                source: 'ai',
+                originTag: 'KI-Entwicklung · Gegenpressing & Block',
+                diagramType: 'block_shift_6v4',
+                title: 'Defensiv-Kompaktheit & Verschieben im Block (6 vs. 4)',
+                phase: 'Hauptteil',
+                focus: 'Spielaufbau & Pressing',
+                minPlayers: 10,
+                maxPlayers: 28,
+                minGK: 0,
+                maxGK: 4,
+                duration: 18,
+                preferTwoFields: true,
+                setup: 'Feld ca. 28x24 m auf dem ganzen Platz mit Minitoren/Pass-Toren; 4 Verteidiger verschieben kompakt gegen 6 Ballbesitzspieler.',
+                description: 'Die 4 Verteidiger verschieben kompakt zwischen Zentrum und Halbräumen; bei einem Querpass oder schlechten Kontakt rückt der nächste Spieler auf Kommando an.',
+                coaching: ['Abstände zwischen den Verteidigern klein halten', 'Verschieben mit dem Ball ohne Lücken im Zentrum', 'Kommandos für Herausrücken klar geben']
+            },
+            {
+                id: 'ai-fin-zonen-bonus-schnellstart',
+                source: 'ai',
+                originTag: 'KI-Entwicklung · Abschlussspiel',
+                diagramType: 'fullgame_zones_6s',
+                title: 'Abschlussspiel „Zonen-Bonus & Schnellstart (6 Sek.)“',
+                phase: 'Abschlussspiel',
+                focus: 'Umschalten & Spielformen',
+                minPlayers: 6,
+                maxPlayers: 28,
+                minGK: 0,
+                maxGK: 4,
+                duration: 20,
+                preferTwoFields: false,
+                setup: 'Ganzer Platz mit Toren/Minitoren und markierten Offensiv-/Umschaltzonen; Bonus-Tor bei Abschluss innerhalb von 6 Sekunden nach Ballgewinn.',
+                description: 'Abschlussspiel auf dem ganzen Platz: Ein Treffer innerhalb von 6 Sekunden nach Ballgewinn oder aus einer besetzten Offensivzone zählt doppelt.',
+                coaching: ['Schnellstart in den ersten 6 Sekunden nach Ballgewinn', 'Offensivzonen rechtzeitig nachbesetzen', 'Sauberes Umschalten beider Mannschaften']
+            }
+        ];
+
+        const STORAGE_KEY = 'fb_planer_custom_mine_drills_v2';
+
+        const state = {
+            drills: [...INITIAL_DRILLS],
+            plan: [], // Array of { drillId, duration, layoutMode: 'auto' | 'single' | 'double' }
+            globalLayoutMode: 'auto', // 'auto' | 'single' | 'double'
+            sourceFilter: 'all', // 'all' | 'mine' | 'ai'
+            swapSource: 'all', // 'all' | 'mine' | 'ai'
+            activeSwapIndex: null
+        };
+
+        // ==================== SVG TACTICAL SKETCH ENGINE ====================
+        function resolveShowTwoFields(drill, pitchPlan, slotLayoutMode) {
+            const mode = (slotLayoutMode && slotLayoutMode !== 'auto') ? slotLayoutMode : state.globalLayoutMode;
+            if (mode === 'double') return true;
+            if (mode === 'single') return false;
+            return Boolean(pitchPlan && pitchPlan.twoFields);
+        }
+
+        function svgCone(x, y, color = '#fb923c') {
+            return `<polygon points="${x},${y - 5.5} ${x - 4.5},${y + 3.5} ${x + 4.5},${y + 3.5}" fill="${color}" stroke="#0f172a" stroke-width="0.9"/>`;
+        }
+
+        function svgPole(x, y) {
+            return `<line x1="${x}" y1="${y - 8.5}" x2="${x}" y2="${y + 8.5}" stroke="#fde047" stroke-width="2.5" stroke-linecap="round"/><circle cx="${x}" cy="${y + 8.5}" r="2.2" fill="#f97316"/>`;
+        }
+
+        function svgPlayer(x, y, role = 'player', label = '') {
+            // role: 'player' | 'opp' | 'neutral' | 'gk'
+            let fill = '#38bdf8';
+            let stroke = '#ffffff';
+            let textFill = '#0f172a';
+            if (role === 'opp') {
+                fill = '#f43f5e';
+                stroke = '#ffffff';
+                textFill = '#ffffff';
+            } else if (role === 'neutral') {
+                fill = '#fcd34d';
+                stroke = '#0f172a';
+                textFill = '#0f172a';
+            } else if (role === 'gk') {
+                fill = '#e879f9';
+                stroke = '#ffffff';
+                textFill = '#0f172a';
+            }
+            const fontSize = label.length >= 2 ? '5.2' : '6.2';
+            return `
+                <circle cx="${x}" cy="${y}" r="6.8" fill="${fill}" stroke="${stroke}" stroke-width="1.4"/>
+                ${label ? `<text x="${x}" y="${y + 2.1}" text-anchor="middle" font-size="${fontSize}" font-weight="800" fill="${textFill}">${label}</text>` : ''}
+            `;
+        }
+
+        function svgMiniGoalH(x, y, w = 18, h = 7) {
+            return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="1.2" fill="rgba(255,255,255,0.22)" stroke="#ffffff" stroke-width="1.6"/>`;
+        }
+
+        function svgMiniGoalV(x, y, w = 7, h = 16) {
+            return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="1.2" fill="rgba(255,255,255,0.22)" stroke="#ffffff" stroke-width="1.6"/>`;
+        }
+
+        function svgBigGoalRight(x, yCenter, h = 36) {
+            return `
+                <rect x="${x}" y="${yCenter - h / 2}" width="9" height="${h}" rx="1.5" fill="rgba(255,255,255,0.22)" stroke="#ffffff" stroke-width="2"/>
+                <line x1="${x + 4.5}" y1="${yCenter - h / 2}" x2="${x + 4.5}" y2="${yCenter + h / 2}" stroke="rgba(255,255,255,0.5)" stroke-width="1" stroke-dasharray="2,2"/>
+            `;
+        }
+
+        function svgBigGoalLeft(x, yCenter, h = 36) {
+            return `
+                <rect x="${x - 9}" y="${yCenter - h / 2}" width="9" height="${h}" rx="1.5" fill="rgba(255,255,255,0.22)" stroke="#ffffff" stroke-width="2"/>
+                <line x1="${x - 4.5}" y1="${yCenter - h / 2}" x2="${x - 4.5}" y2="${yCenter + h / 2}" stroke="rgba(255,255,255,0.5)" stroke-width="1" stroke-dasharray="2,2"/>
+            `;
+        }
+
+        function svgArrow(x1, y1, x2, y2, kind = 'pass') {
+            // kind: 'pass' | 'run' | 'shot'
+            let stroke = '#e0f2fe';
+            let width = '1.65';
+            let dash = '';
+            let marker = 'url(#arr-pass)';
+            if (kind === 'run') {
+                stroke = '#fde047';
+                width = '1.55';
+                dash = 'stroke-dasharray="3.5,2.5"';
+                marker = 'url(#arr-run)';
+            } else if (kind === 'shot') {
+                stroke = '#4ade80';
+                width = '2.25';
+                marker = 'url(#arr-shot)';
+            }
+            return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${stroke}" stroke-width="${width}" ${dash} stroke-linecap="round" marker-end="${marker}"/>`;
+        }
+
+        function svgZoneTag(x, y, text, bg = 'rgba(15,23,42,0.55)', fg = '#f8fafc') {
+            const w = Math.max(26, text.length * 4.4 + 8);
+            return `
+                <rect x="${x - w / 2}" y="${y - 6}" width="${w}" height="9.5" rx="2.5" fill="${bg}"/>
+                <text x="${x}" y="${y + 1.2}" text-anchor="middle" font-size="5.6" font-weight="700" fill="${fg}">${text}</text>
+            `;
+        }
+
+        /**
+         * Rendert den exakten Inhalt für ein Feld / einen Bereich (x0, y0, w, h)
+         * passend zum diagramType der Übung.
+         */
+        function renderSpecificDrillContent(drill, x0, y0, w, h, players, gk, isParallelSecond = false) {
+            const type = drill.diagramType || 'fullgame_pitch';
+            const cx = x0 + w / 2;
+            const cy = y0 + h / 2;
+            const hasGK = gk >= 1;
+
+            switch (type) {
+                case 'warmup_spieltag': {
+                    return `
+                        <ellipse cx="${cx}" cy="${cy}" rx="${w * 0.34}" ry="${h * 0.28}" fill="none" stroke="rgba(255,255,255,0.38)" stroke-width="1.3" stroke-dasharray="4,3"/>
+                        ${svgZoneTag(cx, y0 + h * 0.14, 'EINLAUFEN · MOBILISATION · DEHNEN')}
+                        ${svgPlayer(x0 + w * 0.24, y0 + h * 0.34, 'player', '1')}
+                        ${svgPlayer(x0 + w * 0.42, y0 + h * 0.26, 'player', '2')}
+                        ${svgPlayer(x0 + w * 0.62, y0 + h * 0.28, 'player', '3')}
+                        ${svgPlayer(x0 + w * 0.76, y0 + h * 0.48, 'player', '4')}
+                        ${svgPlayer(x0 + w * 0.65, y0 + h * 0.72, 'player', '5')}
+                        ${svgPlayer(x0 + w * 0.35, y0 + h * 0.72, 'player', '6')}
+                        ${svgArrow(x0 + w * 0.28, y0 + h * 0.31, x0 + w * 0.38, y0 + h * 0.27, 'run')}
+                        ${svgArrow(x0 + w * 0.66, y0 + h * 0.31, x0 + w * 0.74, y0 + h * 0.44, 'run')}
+                        ${svgArrow(x0 + w * 0.61, y0 + h * 0.72, x0 + w * 0.40, y0 + h * 0.72, 'pass')}
+                        ${hasGK ? svgPlayer(x0 + w * 0.16, cy, 'gk', 'TW') : ''}
+                    `;
+                }
+
+                case 'lauf_abc': {
+                    const y1 = y0 + h * 0.33;
+                    const y2 = y0 + h * 0.68;
+                    const cones = [0.22, 0.34, 0.46, 0.58, 0.70, 0.82];
+                    return `
+                        ${svgZoneTag(cx, y0 + h * 0.14, '3 RUNDEN · LAUF-ABC (SKIPPINGS / ANFERSEN / KNIEHEBE) + DEHNEN')}
+                        ${cones.map(f => svgCone(x0 + w * f, y1)).join('')}
+                        ${cones.slice(0, 5).map(f => svgCone(x0 + w * f, y2, '#fde047')).join('')}
+                        ${svgPlayer(x0 + w * 0.14, y1, 'player', '1')}
+                        ${svgPlayer(x0 + w * 0.14, y2, 'player', '2')}
+                        ${svgArrow(x0 + w * 0.18, y1, x0 + w * 0.86, y1, 'shot')}
+                        ${svgArrow(x0 + w * 0.18, y2, x0 + w * 0.80, y2, 'run')}
+                    `;
+                }
+
+                case 'handball_2goals': {
+                    return `
+                        ${svgZoneTag(cx, y0 + h * 0.14, 'HANDBALL AUF 2 TORE · FREILAUFEN & DEHNEN')}
+                        ${svgMiniGoalV(x0 + 12, cy - 8, 7, 16)}
+                        ${svgMiniGoalV(x0 + w - 19, cy - 8, 7, 16)}
+                        ${svgPlayer(x0 + w * 0.28, y0 + h * 0.34, 'player')}
+                        ${svgPlayer(x0 + w * 0.32, y0 + h * 0.68, 'player')}
+                        ${svgPlayer(cx - 6, y0 + h * 0.46, 'player')}
+                        ${svgPlayer(x0 + w * 0.68, y0 + h * 0.36, 'opp')}
+                        ${svgPlayer(x0 + w * 0.66, y0 + h * 0.68, 'opp')}
+                        ${svgArrow(x0 + w * 0.32, y0 + h * 0.35, cx - 10, y0 + h * 0.45, 'pass')}
+                        ${svgArrow(cx - 2, y0 + h * 0.46, x0 + w - 22, cy - 2, 'shot')}
+                    `;
+                }
+
+                case 'triangle_psg': {
+                    const pTop = { x: cx, y: y0 + h * 0.25 };
+                    const pL = { x: x0 + w * 0.26, y: y0 + h * 0.76 };
+                    const pR = { x: x0 + w * 0.74, y: y0 + h * 0.76 };
+                    const pMid = { x: cx, y: y0 + h * 0.55 };
+                    return `
+                        ${svgZoneTag(cx, y0 + h * 0.13, 'PASSDREIECK PSG · KLATSCH IN MITTE · 2 PÄSSE AUSSEN')}
+                        ${svgCone(pTop.x, pTop.y - 8)}
+                        ${svgCone(pL.x - 8, pL.y + 6)}
+                        ${svgCone(pR.x + 8, pR.y + 6)}
+                        ${svgCone(pMid.x, pMid.y - 8, '#fde047')}
+                        ${svgPlayer(pL.x, pL.y, 'player', '1')}
+                        ${svgPlayer(pMid.x, pMid.y + 5, 'neutral', 'M')}
+                        ${svgPlayer(pTop.x, pTop.y, 'player', '2')}
+                        ${svgPlayer(pR.x, pR.y, 'player', '3')}
+                        ${svgArrow(pL.x + 5, pL.y - 4, pMid.x - 5, pMid.y + 3, 'pass')}
+                        ${svgArrow(pMid.x + 3, pMid.y - 2, pTop.x - 3, pTop.y + 6, 'pass')}
+                        ${svgArrow(pTop.x + 5, pTop.y + 4, pR.x - 4, pR.y - 5, 'pass')}
+                        ${svgArrow(pL.x + 3, pL.y + 6, pTop.x - 7, pTop.y + 2, 'run')}
+                    `;
+                }
+
+                case 'triangle_follow': {
+                    const pA = { x: x0 + w * 0.25, y: y0 + h * 0.74 };
+                    const pB = { x: cx, y: y0 + h * 0.25 };
+                    const pC = { x: x0 + w * 0.75, y: y0 + h * 0.74 };
+                    return `
+                        ${svgZoneTag(cx, y0 + h * 0.13, 'PASSDREIECK · NACHGEHEN + RICHTUNGSWECHSEL')}
+                        ${svgCone(pA.x - 8, pA.y + 6)}
+                        ${svgCone(pB.x, pB.y - 8)}
+                        ${svgCone(pC.x + 8, pC.y + 6)}
+                        ${svgPlayer(pA.x, pA.y, 'player', 'A')}
+                        ${svgPlayer(pB.x, pB.y, 'player', 'B')}
+                        ${svgPlayer(pC.x, pC.y, 'player', 'C')}
+                        ${svgArrow(pA.x + 5, pA.y - 4, pB.x - 5, pB.y + 4, 'pass')}
+                        ${svgArrow(pA.x + 7, pA.y + 2, cx - 10, y0 + h * 0.52, 'run')}
+                        ${svgArrow(pB.x + 5, pB.y + 4, pC.x - 5, pC.y - 4, 'pass')}
+                        ${svgArrow(pC.x - 7, pC.y, pA.x + 8, pA.y, 'pass')}
+                    `;
+                }
+
+                case 'pass_layoff_20x20': {
+                    return `
+                        ${svgZoneTag(cx, y0 + h * 0.13, 'PASS & LAUF MIT ABLAGE (20x20m) · DOPPELPASS & STEIL')}
+                        <rect x="${x0 + w * 0.22}" y="${y0 + h * 0.22}" width="${w * 0.56}" height="${h * 0.62}" rx="4" fill="none" stroke="rgba(255,255,255,0.35)" stroke-width="1.2" stroke-dasharray="3,3"/>
+                        ${svgCone(x0 + w * 0.22, y0 + h * 0.22)}
+                        ${svgCone(x0 + w * 0.78, y0 + h * 0.22)}
+                        ${svgCone(x0 + w * 0.22, y0 + h * 0.84)}
+                        ${svgCone(x0 + w * 0.78, y0 + h * 0.84)}
+                        ${svgPlayer(x0 + w * 0.26, y0 + h * 0.72, 'player', '1')}
+                        ${svgPlayer(x0 + w * 0.44, y0 + h * 0.62, 'player', '2')}
+                        ${svgPlayer(cx, y0 + h * 0.5, 'neutral', 'M')}
+                        ${svgPlayer(x0 + w * 0.72, y0 + h * 0.32, 'player', '3')}
+                        ${svgArrow(x0 + w * 0.30, y0 + h * 0.70, x0 + w * 0.40, y0 + h * 0.64, 'pass')}
+                        ${svgArrow(x0 + w * 0.48, y0 + h * 0.60, cx - 4, y0 + h * 0.52, 'pass')}
+                        ${svgArrow(cx + 5, y0 + h * 0.48, x0 + w * 0.68, y0 + h * 0.34, 'shot')}
+                        ${svgArrow(x0 + w * 0.46, y0 + h * 0.58, x0 + w * 0.66, y0 + h * 0.38, 'run')}
+                    `;
+                }
+
+                case 'rondo_6v2':
+                case 'rondo_chain_5s': {
+                    const padX = w * 0.22;
+                    const padY = h * 0.24;
+                    const label = type === 'rondo_chain_5s' ? 'RONDO KETTENWECHSEL · 5 SEK. UMSCHALTEN' : 'RONDO 6 VS. 2 + 2 ANSPIELER · 8 PÄSSE = 1 PKT';
+                    return `
+                        ${svgZoneTag(cx, y0 + h * 0.12, label)}
+                        <rect x="${x0 + padX}" y="${y0 + padY}" width="${w - padX * 2}" height="${h - padY * 2}" rx="6" fill="none" stroke="rgba(255,255,255,0.4)" stroke-width="1.3"/>
+                        ${svgCone(x0 + padX, y0 + padY)}
+                        ${svgCone(x0 + w - padX, y0 + padY)}
+                        ${svgCone(x0 + padX, y0 + h - padY)}
+                        ${svgCone(x0 + w - padX, y0 + h - padY)}
+                        ${svgPlayer(x0 + padX + 8, y0 + padY + 8, 'player')}
+                        ${svgPlayer(cx, y0 + padY - 2, 'player')}
+                        ${svgPlayer(x0 + w - padX - 8, y0 + padY + 8, 'player')}
+                        ${svgPlayer(x0 + w - padX - 8, y0 + h - padY - 8, 'player')}
+                        ${svgPlayer(cx, y0 + h - padY + 2, 'player')}
+                        ${svgPlayer(x0 + padX + 8, y0 + h - padY - 8, 'player')}
+                        ${svgPlayer(cx - 18, cy, 'neutral', 'A1')}
+                        ${svgPlayer(cx + 18, cy, 'neutral', 'A2')}
+                        ${svgPlayer(cx - 6, cy - 5, 'opp')}
+                        ${svgPlayer(cx + 6, cy + 5, 'opp')}
+                        ${svgArrow(x0 + padX + 14, y0 + padY + 10, cx - 14, cy - 2, 'pass')}
+                        ${svgArrow(cx - 12, cy + 2, cx - 2, y0 + h - padY - 4, 'pass')}
+                    `;
+                }
+
+                case 'rondo_4mini': {
+                    return `
+                        ${svgZoneTag(cx, y0 + h * 0.12, 'RONDO-UMSCHALTEN AUF 4 MINITORE')}
+                        ${svgMiniGoalH(cx - 9, y0 + h * 0.18, 18, 6)}
+                        ${svgMiniGoalH(cx - 9, y0 + h * 0.78, 18, 6)}
+                        ${svgMiniGoalV(x0 + w * 0.15, cy - 8, 6, 16)}
+                        ${svgMiniGoalV(x0 + w * 0.82, cy - 8, 6, 16)}
+                        ${svgPlayer(cx - 14, cy - 10, 'player')}
+                        ${svgPlayer(cx + 14, cy - 10, 'player')}
+                        ${svgPlayer(cx + 14, cy + 12, 'player')}
+                        ${svgPlayer(cx - 14, cy + 12, 'player')}
+                        ${svgPlayer(cx, cy - 2, 'opp')}
+                        ${svgPlayer(cx + 4, cy + 6, 'opp')}
+                        ${svgArrow(cx + 6, cy + 7, x0 + w * 0.80, cy, 'shot')}
+                    `;
+                }
+
+                case 'compact_6v3': {
+                    return `
+                        ${svgZoneTag(cx, y0 + h * 0.12, 'KOMPAKT IM ZENTRUM · 6 VS. 3 + AUSSENANSPIELER')}
+                        <rect x="${x0 + w * 0.24}" y="${y0 + h * 0.22}" width="${w * 0.52}" height="${h * 0.62}" rx="5" fill="rgba(244,63,94,0.12)" stroke="rgba(255,255,255,0.4)" stroke-width="1.2"/>
+                        ${svgPlayer(cx - 10, cy - 8, 'opp')}
+                        ${svgPlayer(cx + 10, cy - 6, 'opp')}
+                        ${svgPlayer(cx, cy + 10, 'opp')}
+                        ${svgPlayer(x0 + w * 0.30, y0 + h * 0.32, 'player')}
+                        ${svgPlayer(x0 + w * 0.70, y0 + h * 0.32, 'player')}
+                        ${svgPlayer(x0 + w * 0.30, y0 + h * 0.74, 'player')}
+                        ${svgPlayer(x0 + w * 0.70, y0 + h * 0.74, 'player')}
+                        ${svgPlayer(cx, y0 + h * 0.28, 'player')}
+                        ${svgPlayer(cx, y0 + h * 0.78, 'player')}
+                        ${svgPlayer(x0 + w * 0.14, cy, 'neutral', 'AU')}
+                        ${svgArrow(x0 + w * 0.19, cy - 3, x0 + w * 0.28, y0 + h * 0.33, 'pass')}
+                        ${svgArrow(x0 + w * 0.34, y0 + h * 0.34, x0 + w * 0.66, y0 + h * 0.72, 'pass')}
+                    `;
+                }
+
+                case 'wing_wall_3v3': {
+                    return `
+                        ${svgZoneTag(cx, y0 + h * 0.12, 'AUSSENBAHN & STÜRMER · 3 VS. 3 + WANDSPIELER')}
+                        <rect x="${x0 + w * 0.14}" y="${y0 + h * 0.2}" width="${w * 0.72}" height="${h * 0.12}" fill="rgba(251,146,60,0.16)" stroke="rgba(251,146,60,0.45)" stroke-width="1"/>
+                        <rect x="${x0 + w * 0.14}" y="${y0 + h * 0.74}" width="${w * 0.72}" height="${h * 0.12}" fill="rgba(251,146,60,0.16)" stroke="rgba(251,146,60,0.45)" stroke-width="1"/>
+                        ${svgMiniGoalV(x0 + w - 18, cy - 8, 6, 16)}
+                        ${svgPlayer(x0 + w * 0.24, y0 + h * 0.26, 'player', 'AV')}
+                        ${svgPlayer(x0 + w * 0.45, cy, 'player')}
+                        ${svgPlayer(x0 + w * 0.58, y0 + h * 0.62, 'player')}
+                        ${svgPlayer(x0 + w * 0.76, cy, 'neutral', 'W')}
+                        ${svgPlayer(x0 + w * 0.52, y0 + h * 0.38, 'opp')}
+                        ${svgPlayer(x0 + w * 0.64, y0 + h * 0.48, 'opp')}
+                        ${svgArrow(x0 + w * 0.29, y0 + h * 0.28, x0 + w * 0.71, cy - 3, 'pass')}
+                        ${svgArrow(x0 + w * 0.71, cy + 3, x0 + w - 21, cy + 2, 'shot')}
+                    `;
+                }
+
+                case 'pressing_build': {
+                    return `
+                        ${svgZoneTag(cx, y0 + h * 0.12, 'SPIELAUFBAU GEGEN HOHES PRESSING · TW → 2 MINITORE')}
+                        ${svgBigGoalLeft(x0 + 12, cy, 34)}
+                        ${svgPlayer(x0 + 24, cy, 'gk', 'TW')}
+                        ${svgMiniGoalV(x0 + w - 18, y0 + h * 0.28, 7, 14)}
+                        ${svgMiniGoalV(x0 + w - 18, y0 + h * 0.64, 7, 14)}
+                        ${svgPlayer(x0 + w * 0.25, y0 + h * 0.32, 'player', 'IV')}
+                        ${svgPlayer(x0 + w * 0.25, y0 + h * 0.70, 'player', 'IV')}
+                        ${svgPlayer(x0 + w * 0.46, cy, 'player', '6')}
+                        ${svgPlayer(x0 + w * 0.58, y0 + h * 0.34, 'player', '8')}
+                        ${svgPlayer(x0 + w * 0.40, y0 + h * 0.35, 'opp', 'P')}
+                        ${svgPlayer(x0 + w * 0.40, y0 + h * 0.66, 'opp', 'P')}
+                        ${svgPlayer(x0 + w * 0.54, y0 + h * 0.62, 'opp', 'P')}
+                        ${svgArrow(x0 + 30, cy - 3, x0 + w * 0.22, y0 + h * 0.33, 'pass')}
+                        ${svgArrow(x0 + w * 0.29, y0 + h * 0.35, x0 + w * 0.43, cy - 2, 'pass')}
+                        ${svgArrow(x0 + w * 0.49, cy - 3, x0 + w * 0.56, y0 + h * 0.36, 'pass')}
+                        ${svgArrow(x0 + w * 0.62, y0 + h * 0.35, x0 + w - 21, y0 + h * 0.34, 'shot')}
+                    `;
+                }
+
+                case 'three_zones': {
+                    const z1 = x0 + w * 0.26;
+                    const z2 = x0 + w * 0.74;
+                    return `
+                        ${svgZoneTag(x0 + w * 0.13, y0 + h * 0.14, 'VERTEIDIGUNG')}
+                        ${svgZoneTag(cx, y0 + h * 0.14, 'MITTELFELD (2x SO GROSS)')}
+                        ${svgZoneTag(x0 + w * 0.87, y0 + h * 0.14, 'ANGRIFF')}
+                        <line x1="${z1}" y1="${y0}" x2="${z1}" y2="${y0 + h}" stroke="#fde047" stroke-width="1.5" stroke-dasharray="4,3"/>
+                        <line x1="${z2}" y1="${y0}" x2="${z2}" y2="${y0 + h}" stroke="#fde047" stroke-width="1.5" stroke-dasharray="4,3"/>
+                        ${svgPlayer(x0 + w * 0.12, cy, 'player', 'IV')}
+                        ${svgPlayer(cx - 14, cy - 10, 'player', '6')}
+                        ${svgPlayer(cx + 16, cy + 10, 'player', '10')}
+                        ${svgPlayer(x0 + w * 0.86, cy - 4, 'player', 'ST')}
+                        ${svgPlayer(cx + 2, cy - 8, 'opp')}
+                        ${svgPlayer(x0 + w * 0.82, cy + 12, 'opp')}
+                        ${svgArrow(x0 + w * 0.17, cy - 2, cx - 19, cy - 9, 'pass')}
+                        ${svgArrow(cx - 8, cy - 7, cx + 11, cy + 8, 'pass')}
+                        ${svgArrow(cx + 21, cy + 8, x0 + w * 0.81, cy - 3, 'shot')}
+                    `;
+                }
+
+                case 'vertical_3lanes': {
+                    const l1 = y0 + h * 0.36;
+                    const l2 = y0 + h * 0.66;
+                    return `
+                        ${svgZoneTag(cx, y0 + h * 0.12, '3 LÄNGSZONEN · VERLAGERUNG ÜBER DIE MITTE')}
+                        <line x1="${x0}" y1="${l1}" x2="${x0 + w}" y2="${l1}" stroke="rgba(255,255,255,0.45)" stroke-width="1.2" stroke-dasharray="4,3"/>
+                        <line x1="${x0}" y1="${l2}" x2="${x0 + w}" y2="${l2}" stroke="rgba(255,255,255,0.45)" stroke-width="1.2" stroke-dasharray="4,3"/>
+                        ${svgPlayer(x0 + w * 0.22, y0 + h * 0.24, 'player', 'L')}
+                        ${svgPlayer(cx, cy + 1, 'player', 'M')}
+                        ${svgPlayer(x0 + w * 0.78, y0 + h * 0.78, 'player', 'R')}
+                        ${svgPlayer(x0 + w * 0.34, y0 + h * 0.26, 'opp')}
+                        ${svgPlayer(x0 + w * 0.66, y0 + h * 0.76, 'opp')}
+                        ${svgArrow(x0 + w * 0.27, y0 + h * 0.26, cx - 5, cy - 2, 'pass')}
+                        ${svgArrow(cx + 5, cy + 3, x0 + w * 0.73, y0 + h * 0.76, 'shot')}
+                    `;
+                }
+
+                case 'training_goals_3v3': {
+                    return `
+                        ${svgZoneTag(cx, y0 + h * 0.12, '3 VS. 3 / 4 VS. 4 AUF TRAININGSTORE + FREIE SPIELER')}
+                        ${svgMiniGoalV(x0 + 12, cy - 8, 7, 16)}
+                        ${svgMiniGoalV(x0 + w - 19, cy - 8, 7, 16)}
+                        ${svgPlayer(x0 + w * 0.26, y0 + h * 0.32, 'player')}
+                        ${svgPlayer(x0 + w * 0.34, y0 + h * 0.68, 'player')}
+                        ${svgPlayer(cx, y0 + h * 0.26, 'neutral', 'FR')}
+                        ${svgPlayer(cx + 4, y0 + h * 0.74, 'neutral', 'FR')}
+                        ${svgPlayer(x0 + w * 0.64, y0 + h * 0.34, 'opp')}
+                        ${svgPlayer(x0 + w * 0.68, y0 + h * 0.68, 'opp')}
+                        ${svgArrow(cx - 4, y0 + h * 0.28, x0 + w * 0.60, y0 + h * 0.34, 'pass')}
+                    `;
+                }
+
+                case 'overloads_1v1_2v2':
+                case 'overload_2v2_plus1': {
+                    const label = type === 'overload_2v2_plus1'
+                        ? '2-GEGEN-2+1 ÜBERZAHL-FINISHING + TIEFENLAUF'
+                        : 'ÜBERZAHLSPIEL · FREI → 1V1 → 1V2 → 2V2 + ABSCHLUSS';
+                    return `
+                        ${svgZoneTag(cx, y0 + h * 0.12, label)}
+                        ${svgBigGoalRight(x0 + w - 12, cy, 36)}
+                        ${svgPlayer(x0 + w - 23, cy, 'gk', 'TW')}
+                        ${svgPlayer(x0 + w * 0.24, y0 + h * 0.36, 'player', '1')}
+                        ${svgPlayer(x0 + w * 0.24, y0 + h * 0.68, 'player', '2')}
+                        ${svgPlayer(x0 + w * 0.46, cy, 'neutral', '+1')}
+                        ${svgPlayer(x0 + w * 0.62, y0 + h * 0.34, 'opp')}
+                        ${svgPlayer(x0 + w * 0.62, y0 + h * 0.68, 'opp')}
+                        ${svgPlayer(x0 + w * 0.56, y0 + h * 0.50, 'player', 'T')}
+                        ${svgArrow(x0 + w * 0.29, y0 + h * 0.66, x0 + w * 0.42, cy + 2, 'pass')}
+                        ${svgArrow(x0 + w * 0.51, cy, x0 + w * 0.55, y0 + h * 0.46, 'run')}
+                        ${svgArrow(x0 + w * 0.60, y0 + h * 0.48, x0 + w - 16, cy - 4, 'shot')}
+                    `;
+                }
+
+                case 'finish_coach_action': {
+                    return `
+                        ${svgZoneTag(cx, y0 + h * 0.12, '3 VS. 3 + ANSPIELER · COACH-ZUSPIEL & DOPPELPASS-ABSCHLUSS')}
+                        ${svgBigGoalRight(x0 + w - 12, cy, 34)}
+                        ${svgPlayer(x0 + w - 23, cy, 'gk', 'TW')}
+                        ${svgPlayer(x0 + w * 0.18, cy, 'neutral', 'C')}
+                        ${svgPlayer(x0 + w * 0.42, y0 + h * 0.36, 'player', '7')}
+                        ${svgPlayer(x0 + w * 0.58, y0 + h * 0.66, 'player', '2')}
+                        ${svgPlayer(x0 + w * 0.64, y0 + h * 0.34, 'opp')}
+                        ${svgArrow(x0 + w * 0.23, cy - 2, x0 + w * 0.38, y0 + h * 0.36, 'pass')}
+                        ${svgArrow(x0 + w * 0.47, y0 + h * 0.38, x0 + w * 0.55, y0 + h * 0.63, 'pass')}
+                        ${svgArrow(x0 + w * 0.61, y0 + h * 0.63, x0 + w - 16, cy + 5, 'shot')}
+                    `;
+                }
+
+                case 'tournament_2v2': {
+                    return `
+                        ${svgZoneTag(cx, y0 + h * 0.12, isParallelSecond ? 'TURNIER-FELD B · 2 VS. 2 MINITORE' : 'TURNIER 2 VS. 2 AUF MINITORE (18x12m) · AUF-/ABSTIEG')}
+                        ${svgMiniGoalV(x0 + 12, cy - 8, 7, 16)}
+                        ${svgMiniGoalV(x0 + w - 19, cy - 8, 7, 16)}
+                        ${svgPlayer(x0 + w * 0.32, y0 + h * 0.38, 'player', '1')}
+                        ${svgPlayer(x0 + w * 0.36, y0 + h * 0.66, 'player', '2')}
+                        ${svgPlayer(x0 + w * 0.64, y0 + h * 0.38, 'opp', '1')}
+                        ${svgPlayer(x0 + w * 0.68, y0 + h * 0.66, 'opp', '2')}
+                        ${svgArrow(x0 + w * 0.37, y0 + h * 0.40, x0 + w * 0.62, y0 + h * 0.62, 'pass')}
+                        ${svgArrow(x0 + w * 0.41, y0 + h * 0.65, x0 + w - 22, cy + 2, 'shot')}
+                    `;
+                }
+
+                case 'build_big_2mini': {
+                    return `
+                        ${svgZoneTag(cx, y0 + h * 0.12, 'SPIELAUFBAU (7V5 / 8V6) · 1 GROSSTOR VS. 2 KONTER-MINITORE')}
+                        ${svgBigGoalLeft(x0 + 12, cy, 34)}
+                        ${svgPlayer(x0 + 24, cy, 'gk', 'TW')}
+                        ${svgMiniGoalV(x0 + w - 18, y0 + h * 0.28, 7, 14)}
+                        ${svgMiniGoalV(x0 + w - 18, y0 + h * 0.64, 7, 14)}
+                        ${svgPlayer(x0 + w * 0.28, y0 + h * 0.35, 'player')}
+                        ${svgPlayer(x0 + w * 0.28, y0 + h * 0.68, 'player')}
+                        ${svgPlayer(cx, cy, 'player')}
+                        ${svgPlayer(x0 + w * 0.68, y0 + h * 0.48, 'player')}
+                        ${svgPlayer(x0 + w * 0.46, y0 + h * 0.32, 'opp')}
+                        ${svgPlayer(x0 + w * 0.46, y0 + h * 0.68, 'opp')}
+                        ${svgArrow(x0 + w * 0.33, y0 + h * 0.36, cx - 5, cy - 2, 'pass')}
+                        ${svgArrow(cx + 5, cy, x0 + w * 0.64, y0 + h * 0.48, 'pass')}
+                        ${svgArrow(x0 + w * 0.50, y0 + h * 0.33, x0 + w - 21, y0 + h * 0.34, 'run')}
+                    `;
+                }
+
+                case 'rondo_flank_finish': {
+                    return `
+                        ${svgZoneTag(cx, y0 + h * 0.12, 'RONDO 6V2 → FLUGBALL AUSSEN → ÜBERLAUFEN & FLANKE')}
+                        ${svgBigGoalRight(x0 + w - 12, cy, 34)}
+                        ${svgPlayer(x0 + w - 23, cy, 'gk', 'TW')}
+                        ${svgPlayer(x0 + w * 0.22, y0 + h * 0.36, 'player')}
+                        ${svgPlayer(x0 + w * 0.22, y0 + h * 0.68, 'player')}
+                        ${svgPlayer(x0 + w * 0.34, cy, 'opp')}
+                        ${svgPlayer(x0 + w * 0.64, y0 + h * 0.24, 'player', 'AV')}
+                        ${svgPlayer(x0 + w * 0.68, cy, 'player', 'ST')}
+                        ${svgArrow(x0 + w * 0.26, y0 + h * 0.36, x0 + w * 0.60, y0 + h * 0.25, 'pass')}
+                        ${svgArrow(x0 + w * 0.68, y0 + h * 0.25, x0 + w * 0.82, y0 + h * 0.26, 'run')}
+                        ${svgArrow(x0 + w * 0.82, y0 + h * 0.28, x0 + w * 0.72, cy - 3, 'pass')}
+                        ${svgArrow(x0 + w * 0.72, cy + 2, x0 + w - 16, cy + 5, 'shot')}
+                    `;
+                }
+
+                case 'zones_5v5_4mini': {
+                    const zL = x0 + w * 0.25;
+                    const zR = x0 + w * 0.75;
+                    return `
+                        ${svgZoneTag(cx, y0 + h * 0.12, '5 VS. 5 IN ZONEN · 4 MINITORE (2V2 AUSSEN / 3V3-4V4 MITTE)')}
+                        <line x1="${zL}" y1="${y0 + h * 0.18}" x2="${zL}" y2="${y0 + h * 0.88}" stroke="rgba(255,255,255,0.4)" stroke-width="1.2" stroke-dasharray="3,3"/>
+                        <line x1="${zR}" y1="${y0 + h * 0.18}" x2="${zR}" y2="${y0 + h * 0.88}" stroke="rgba(255,255,255,0.4)" stroke-width="1.2" stroke-dasharray="3,3"/>
+                        ${svgMiniGoalV(x0 + 12, y0 + h * 0.30, 6, 12)}
+                        ${svgMiniGoalV(x0 + 12, y0 + h * 0.62, 6, 12)}
+                        ${svgMiniGoalV(x0 + w - 18, y0 + h * 0.30, 6, 12)}
+                        ${svgMiniGoalV(x0 + w - 18, y0 + h * 0.62, 6, 12)}
+                        ${svgPlayer(x0 + w * 0.18, y0 + h * 0.36, 'player')}
+                        ${svgPlayer(x0 + w * 0.18, y0 + h * 0.68, 'opp')}
+                        ${svgPlayer(cx - 10, y0 + h * 0.38, 'player')}
+                        ${svgPlayer(cx + 10, y0 + h * 0.64, 'player')}
+                        ${svgPlayer(cx + 10, y0 + h * 0.38, 'opp')}
+                        ${svgPlayer(cx - 10, y0 + h * 0.64, 'opp')}
+                        ${svgPlayer(x0 + w * 0.82, y0 + h * 0.36, 'player')}
+                        ${svgPlayer(x0 + w * 0.82, y0 + h * 0.68, 'opp')}
+                    `;
+                }
+
+                case 'sprint_1v1_tempo':
+                case 'sprints_16m': {
+                    const yA = y0 + h * 0.34;
+                    const yB = y0 + h * 0.68;
+                    const label = type === 'sprint_1v1_tempo'
+                        ? '1 VS. 1 SPRINT + FINISH & TEMPOWECHSEL-BAHNEN (~80%)'
+                        : '16-METER-SPRINTS · 20 SEK. SPRINT / 20 SEK. PAUSE';
+                    return `
+                        ${svgZoneTag(cx, y0 + h * 0.12, label)}
+                        ${svgCone(x0 + w * 0.22, yA)}
+                        ${svgCone(x0 + w * 0.78, yA)}
+                        ${svgCone(x0 + w * 0.22, yB)}
+                        ${svgCone(x0 + w * 0.78, yB)}
+                        ${svgPlayer(x0 + w * 0.18, yA, 'player', '1')}
+                        ${svgPlayer(x0 + w * 0.18, yB, 'player', '2')}
+                        ${svgArrow(x0 + w * 0.24, yA, x0 + w * 0.74, yA, 'shot')}
+                        ${svgArrow(x0 + w * 0.24, yB, x0 + w * 0.74, yB, 'run')}
+                        ${type === 'sprint_1v1_tempo' ? svgBigGoalRight(x0 + w - 12, cy, 32) : ''}
+                        ${(type === 'sprint_1v1_tempo' && hasGK) ? svgPlayer(x0 + w - 23, cy, 'gk', 'TW') : ''}
+                    `;
+                }
+
+                case 'pressure_3v3_2v2': {
+                    return `
+                        ${svgZoneTag(cx, y0 + h * 0.12, 'PASS UNTER DRUCK (3V3 + 2 ANSPIELER) & 2V2 MINITORE')}
+                        ${svgMiniGoalV(x0 + 12, cy - 8, 7, 16)}
+                        ${svgMiniGoalV(x0 + w - 19, cy - 8, 7, 16)}
+                        ${svgPlayer(x0 + w * 0.34, y0 + h * 0.36, 'player')}
+                        ${svgPlayer(x0 + w * 0.34, y0 + h * 0.68, 'player')}
+                        ${svgPlayer(cx, y0 + h * 0.24, 'neutral', 'A1')}
+                        ${svgPlayer(cx, y0 + h * 0.80, 'neutral', 'A2')}
+                        ${svgPlayer(x0 + w * 0.62, y0 + h * 0.42, 'opp')}
+                        ${svgPlayer(x0 + w * 0.62, y0 + h * 0.62, 'opp')}
+                        ${svgArrow(x0 + w * 0.39, y0 + h * 0.38, cx - 4, y0 + h * 0.26, 'pass')}
+                        ${svgArrow(cx + 4, y0 + h * 0.26, x0 + w - 22, cy - 3, 'shot')}
+                    `;
+                }
+
+                case 'game_6v6_2jokers': {
+                    return `
+                        ${svgZoneTag(cx, y0 + h * 0.12, '6 VS. 6 + 2 NEUTRALE (6ER/10ER) · MIND. 4 PÄSSE & GEGENPRESSING')}
+                        ${svgMiniGoalV(x0 + 12, cy - 8, 7, 16)}
+                        ${svgMiniGoalV(x0 + w - 19, cy - 8, 7, 16)}
+                        ${svgPlayer(x0 + w * 0.28, y0 + h * 0.34, 'player')}
+                        ${svgPlayer(x0 + w * 0.28, y0 + h * 0.68, 'player')}
+                        ${svgPlayer(cx - 12, cy, 'neutral', '6')}
+                        ${svgPlayer(cx + 12, cy, 'neutral', '10')}
+                        ${svgPlayer(x0 + w * 0.70, y0 + h * 0.34, 'opp')}
+                        ${svgPlayer(x0 + w * 0.70, y0 + h * 0.68, 'opp')}
+                        ${svgArrow(x0 + w * 0.33, y0 + h * 0.36, cx - 17, cy - 2, 'pass')}
+                        ${svgArrow(cx - 6, cy, cx + 6, cy, 'pass')}
+                        ${svgArrow(cx + 17, cy, x0 + w - 22, cy + 2, 'shot')}
+                    `;
+                }
+
+                case 'def_3v2_switch': {
+                    return `
+                        ${svgZoneTag(cx, y0 + h * 0.12, 'DEFENSIVES 3 VS. 2 (3 STANGEN) & BALLWECHSEL-TORSCHUSS')}
+                        ${svgPole(x0 + w * 0.18, y0 + h * 0.34)}
+                        ${svgPole(x0 + w * 0.18, y0 + h * 0.68)}
+                        ${svgPole(cx, cy)}
+                        ${svgBigGoalRight(x0 + w - 12, cy, 34)}
+                        ${svgPlayer(x0 + w * 0.34, y0 + h * 0.34, 'opp', 'V')}
+                        ${svgPlayer(x0 + w * 0.34, y0 + h * 0.68, 'opp', 'V')}
+                        ${svgPlayer(x0 + w * 0.56, y0 + h * 0.36, 'player', 'A')}
+                        ${svgPlayer(x0 + w * 0.56, y0 + h * 0.66, 'player', 'A')}
+                        ${svgPlayer(x0 + w * 0.68, cy, 'player', 'A')}
+                        ${hasGK ? svgPlayer(x0 + w - 23, cy, 'gk', 'TW') : ''}
+                        ${svgArrow(x0 + w * 0.60, y0 + h * 0.38, x0 + w * 0.65, cy - 4, 'pass')}
+                        ${svgArrow(x0 + w * 0.72, cy, x0 + w - 16, cy, 'shot')}
+                    `;
+                }
+
+                case 'tech_parcours':
+                case 'circuit_5': {
+                    const label = type === 'circuit_5'
+                        ? '5 STATIONEN · SLALOM · MINITORE · LEITER · ABSCHLUSS · 1V1'
+                        : 'TECHNIK- & REAKTIONSPARCOURS · DRIBBLING · LEITER · FINISHING';
+                    return `
+                        ${svgZoneTag(cx, y0 + h * 0.12, label)}
+                        ${svgCone(x0 + w * 0.16, y0 + h * 0.32)}
+                        ${svgCone(x0 + w * 0.22, y0 + h * 0.32)}
+                        ${svgCone(x0 + w * 0.28, y0 + h * 0.32)}
+                        ${svgPole(x0 + w * 0.34, y0 + h * 0.32)}
+                        ${svgMiniGoalH(x0 + w * 0.44, y0 + h * 0.24, 15, 6)}
+                        ${svgCone(x0 + w * 0.64, y0 + h * 0.28)}
+                        ${svgCone(x0 + w * 0.70, y0 + h * 0.28)}
+                        ${svgCone(x0 + w * 0.76, y0 + h * 0.28)}
+                        ${svgMiniGoalH(x0 + w * 0.20, y0 + h * 0.74, 15, 6)}
+                        ${svgBigGoalRight(x0 + w - 12, y0 + h * 0.72, 26)}
+                        ${svgPlayer(x0 + w * 0.12, y0 + h * 0.34, 'player', '1')}
+                        ${svgPlayer(x0 + w * 0.60, y0 + h * 0.28, 'player', '2')}
+                        ${svgPlayer(x0 + w * 0.56, y0 + h * 0.72, 'player', '3')}
+                        ${svgPlayer(x0 + w * 0.66, y0 + h * 0.72, 'opp')}
+                        ${hasGK ? svgPlayer(x0 + w - 22, y0 + h * 0.72, 'gk', 'TW') : ''}
+                        ${svgArrow(x0 + w * 0.14, y0 + h * 0.39, x0 + w * 0.32, y0 + h * 0.39, 'run')}
+                        ${svgArrow(x0 + w * 0.68, y0 + h * 0.72, x0 + w - 16, y0 + h * 0.70, 'shot')}
+                    `;
+                }
+
+                case 'corner_var7': {
+                    const cornerX = x0 + w - 14;
+                    const cornerY = y0 + h - 10;
+                    return `
+                        ${svgZoneTag(cx, y0 + h * 0.12, 'ECKE OFFENSIV (VAR. 7) · 1. PFOSTEN · BLOCKER · RÜCKRAUM & ABSICHERUNG')}
+                        ${svgBigGoalRight(x0 + w - 12, cy, 38)}
+                        <path d="M ${x0 + w - 12} ${y0 + h * 0.18} Q ${x0 + w * 0.64} ${cy} ${x0 + w - 12} ${y0 + h * 0.84}" fill="none" stroke="rgba(255,255,255,0.4)" stroke-width="1.2" stroke-dasharray="3,2"/>
+                        ${svgPlayer(x0 + w - 23, cy, 'gk', 'TW')}
+                        ${svgPlayer(cornerX, cornerY, 'player', 'E')}
+                        ${svgPlayer(x0 + w * 0.72, cy - 8, 'player', '1P')}
+                        ${svgPlayer(x0 + w * 0.68, cy + 8, 'player', 'BL')}
+                        ${svgPlayer(x0 + w * 0.54, cy, 'player', 'R')}
+                        ${svgPlayer(x0 + w * 0.38, y0 + h * 0.24, 'player', 'S')}
+                        ${svgPlayer(x0 + w * 0.42, y0 + h * 0.76, 'player', 'S')}
+                        ${svgPlayer(x0 + w * 0.75, cy - 4, 'opp')}
+                        ${svgPlayer(x0 + w * 0.74, cy + 6, 'opp')}
+                        ${svgArrow(cornerX - 4, cornerY - 4, x0 + w * 0.74, cy - 8, 'shot')}
+                        ${svgArrow(x0 + w * 0.58, cy - 2, x0 + w * 0.70, cy - 8, 'run')}
+                    `;
+                }
+
+                case 'transition_3v2':
+                case 'relay_4v3_goals': {
+                    const label = type === 'relay_4v3_goals'
+                        ? 'UMSCHALT-STAFETTE 4 VS. 3 · GROSSTOR (7 SEK.) + 2 KONTER-MINITORE'
+                        : 'UMSCHALTEN & ABSCHLUSS · 3 VS. 2 IN MAX. 8 SEKUNDEN';
+                    return `
+                        ${svgZoneTag(cx, y0 + h * 0.12, label)}
+                        ${svgBigGoalRight(x0 + w - 12, cy, 34)}
+                        ${svgPlayer(x0 + w - 23, cy, 'gk', 'TW')}
+                        ${svgMiniGoalV(x0 + 12, y0 + h * 0.28, 7, 14)}
+                        ${svgMiniGoalV(x0 + 12, y0 + h * 0.64, 7, 14)}
+                        ${svgPlayer(x0 + w * 0.32, y0 + h * 0.35, 'player')}
+                        ${svgPlayer(x0 + w * 0.32, y0 + h * 0.68, 'player')}
+                        ${svgPlayer(cx, cy, 'player')}
+                        ${svgPlayer(x0 + w * 0.60, y0 + h * 0.38, 'opp')}
+                        ${svgPlayer(x0 + w * 0.60, y0 + h * 0.64, 'opp')}
+                        ${svgArrow(x0 + w * 0.37, y0 + h * 0.37, cx - 5, cy - 2, 'pass')}
+                        ${svgArrow(cx + 5, cy, x0 + w - 16, cy + 3, 'shot')}
+                    `;
+                }
+
+                case 'wing_press_trap': {
+                    return `
+                        ${svgZoneTag(cx, y0 + h * 0.12, 'PRESSINGFALLE AM FLÜGEL · LINIE & RÜCKPASS ZU · VERTIKAL UMSCHALTEN')}
+                        <rect x="${x0 + w * 0.12}" y="${y0 + h * 0.18}" width="${w * 0.76}" height="${h * 0.18}" rx="3" fill="rgba(244,63,94,0.16)" stroke="rgba(244,63,94,0.5)" stroke-width="1" stroke-dasharray="3,2"/>
+                        ${svgBigGoalRight(x0 + w - 12, cy, 34)}
+                        ${svgPlayer(x0 + w * 0.32, y0 + h * 0.27, 'player', 'B')}
+                        ${svgPlayer(x0 + w * 0.44, y0 + h * 0.25, 'opp', 'P')}
+                        ${svgPlayer(x0 + w * 0.30, y0 + h * 0.42, 'opp', 'P')}
+                        ${svgPlayer(x0 + w * 0.54, y0 + h * 0.34, 'opp', 'P')}
+                        ${svgPlayer(x0 + w * 0.72, y0 + h * 0.58, 'player', 'S')}
+                        ${svgArrow(x0 + w * 0.48, y0 + h * 0.27, x0 + w * 0.68, y0 + h * 0.55, 'pass')}
+                        ${svgArrow(x0 + w * 0.75, y0 + h * 0.57, x0 + w - 16, cy + 4, 'shot')}
+                    `;
+                }
+
+                case 'three_lines_build': {
+                    const r1 = x0 + w * 0.28;
+                    const r2 = x0 + w * 0.62;
+                    return `
+                        ${svgZoneTag(x0 + w * 0.14, y0 + h * 0.14, 'AUFBAU')}
+                        ${svgZoneTag(x0 + w * 0.45, y0 + h * 0.14, 'MITTELFELD')}
+                        ${svgZoneTag(x0 + w * 0.79, y0 + h * 0.14, 'ANGRIFF')}
+                        <line x1="${r1}" y1="${y0}" x2="${r1}" y2="${y0 + h}" stroke="rgba(255,255,255,0.45)" stroke-width="1.2" stroke-dasharray="4,3"/>
+                        <line x1="${r2}" y1="${y0}" x2="${r2}" y2="${y0 + h}" stroke="rgba(255,255,255,0.45)" stroke-width="1.2" stroke-dasharray="4,3"/>
+                        ${svgBigGoalRight(x0 + w - 12, cy, 34)}
+                        ${svgPlayer(x0 + w * 0.15, cy, 'player')}
+                        ${svgPlayer(x0 + w * 0.45, y0 + h * 0.36, 'player')}
+                        ${svgPlayer(x0 + w * 0.45, y0 + h * 0.68, 'player')}
+                        ${svgPlayer(x0 + w * 0.76, cy, 'player')}
+                        ${svgPlayer(x0 + w * 0.56, y0 + h * 0.38, 'opp', 'T')}
+                        ${svgArrow(x0 + w * 0.20, cy - 2, x0 + w * 0.40, y0 + h * 0.36, 'pass')}
+                        ${svgArrow(x0 + w * 0.50, y0 + h * 0.38, x0 + w * 0.71, cy - 2, 'pass')}
+                    `;
+                }
+
+                case 'halfspace_overload': {
+                    return `
+                        ${svgZoneTag(cx, y0 + h * 0.12, 'HALBRAUM-ÜBERLADUNG · FLANKE / QUERPASS IN 3 BOX-ZONEN')}
+                        <line x1="${x0}" y1="${y0 + h * 0.34}" x2="${x0 + w}" y2="${y0 + h * 0.34}" stroke="rgba(255,255,255,0.3)" stroke-width="1" stroke-dasharray="3,3"/>
+                        <line x1="${x0}" y1="${y0 + h * 0.68}" x2="${x0 + w}" y2="${y0 + h * 0.68}" stroke="rgba(255,255,255,0.3)" stroke-width="1" stroke-dasharray="3,3"/>
+                        ${svgBigGoalRight(x0 + w - 12, cy, 36)}
+                        ${svgPlayer(x0 + w - 23, cy, 'gk', 'TW')}
+                        ${svgPlayer(x0 + w * 0.36, y0 + h * 0.34, 'player')}
+                        ${svgPlayer(x0 + w * 0.48, y0 + h * 0.34, 'player')}
+                        ${svgPlayer(x0 + w * 0.64, y0 + h * 0.24, 'player', 'FL')}
+                        ${svgPlayer(x0 + w * 0.78, cy - 9, 'player', '1P')}
+                        ${svgPlayer(x0 + w * 0.72, cy + 4, 'player', 'RR')}
+                        ${svgPlayer(x0 + w * 0.78, cy + 12, 'player', '2P')}
+                        ${svgArrow(x0 + w * 0.52, y0 + h * 0.32, x0 + w * 0.61, y0 + h * 0.26, 'pass')}
+                        ${svgArrow(x0 + w * 0.67, y0 + h * 0.27, x0 + w * 0.76, cy - 8, 'shot')}
+                    `;
+                }
+
+                case 'shot_1touch_pressure': {
+                    return `
+                        ${svgZoneTag(cx, y0 + h * 0.12, 'TORSCHUSS „1 KONTAKT & DRUCK“ · MAX. 4 SEK.')}
+                        ${svgBigGoalRight(x0 + w - 12, cy, 36)}
+                        ${svgPlayer(x0 + w - 23, cy, 'gk', 'TW')}
+                        ${svgPlayer(x0 + w * 0.22, cy, 'neutral', 'Z')}
+                        ${svgPlayer(x0 + w * 0.54, cy, 'player', 'ST')}
+                        ${svgPlayer(x0 + w * 0.44, y0 + h * 0.64, 'opp', 'V')}
+                        ${svgArrow(x0 + w * 0.27, cy, x0 + w * 0.49, cy, 'pass')}
+                        ${svgArrow(x0 + w * 0.47, y0 + h * 0.61, x0 + w * 0.52, cy + 5, 'run')}
+                        ${svgArrow(x0 + w * 0.59, cy, x0 + w - 16, cy - 5, 'shot')}
+                    `;
+                }
+
+                case 'block_shift_6v4': {
+                    return `
+                        ${svgZoneTag(cx, y0 + h * 0.12, 'DEFENSIV-KOMPAKTHEIT & VERSCHIEBEN IM BLOCK (6 VS. 4)')}
+                        <ellipse cx="${x0 + w * 0.62}" cy="${cy}" rx="${w * 0.16}" ry="${h * 0.24}" fill="rgba(244,63,94,0.14)" stroke="#fda4af" stroke-width="1.2" stroke-dasharray="3,2"/>
+                        ${svgPlayer(x0 + w * 0.56, cy - 10, 'opp', 'V')}
+                        ${svgPlayer(x0 + w * 0.56, cy + 10, 'opp', 'V')}
+                        ${svgPlayer(x0 + w * 0.68, cy - 8, 'opp', 'V')}
+                        ${svgPlayer(x0 + w * 0.68, cy + 8, 'opp', 'V')}
+                        ${svgPlayer(x0 + w * 0.24, y0 + h * 0.34, 'player')}
+                        ${svgPlayer(x0 + w * 0.24, y0 + h * 0.68, 'player')}
+                        ${svgPlayer(x0 + w * 0.42, cy, 'player')}
+                        ${svgPlayer(x0 + w * 0.84, y0 + h * 0.38, 'player')}
+                        ${svgArrow(x0 + w * 0.29, y0 + h * 0.36, x0 + w * 0.38, cy - 2, 'pass')}
+                        ${svgArrow(x0 + w * 0.46, cy - 2, x0 + w * 0.80, y0 + h * 0.38, 'pass')}
+                    `;
+                }
+
+                case 'transition_6v6_7v7':
+                case 'fullgame_midline':
+                case 'fullgame_zones_6s':
+                case 'fullgame_pitch':
+                default: {
+                    const leftGK = gk >= 1;
+                    const rightGK = gk >= 2;
+                    let extraOverlay = '';
+                    if (type === 'fullgame_midline') {
+                        extraOverlay = svgZoneTag(cx, y0 + h * 0.12, 'ABSCHLUSSSPIEL · ALLE ÜBER MITTE · DOPPELT: TIEFE / 10ER');
+                    } else if (type === 'fullgame_zones_6s') {
+                        extraOverlay = `
+                            ${svgZoneTag(cx, y0 + h * 0.12, 'ABSCHLUSSSPIEL · ZONEN-BONUS & SCHNELLSTART (6 SEK.)')}
+                            <rect x="${x0 + w * 0.68}" y="${y0 + h * 0.22}" width="${w * 0.22}" height="${h * 0.58}" fill="rgba(74,222,128,0.12)" stroke="rgba(74,222,128,0.45)" stroke-width="1" stroke-dasharray="3,2"/>
+                        `;
+                    } else if (type === 'transition_6v6_7v7') {
+                        extraOverlay = svgZoneTag(cx, y0 + h * 0.12, 'UMSCHALTSPIEL (6V6 / 7V7) · 10 SEK. & TIEFE ÜBER AUSSEN');
+                    } else {
+                        extraOverlay = svgZoneTag(cx, y0 + h * 0.12, `ABSCHLUSSSPIEL · ${players} FELDSPIELER & ${gk} TW`);
+                    }
+
+                    return `
+                        ${extraOverlay}
+                        ${svgBigGoalLeft(x0 + 12, cy, 36)}
+                        ${svgBigGoalRight(x0 + w - 12, cy, 36)}
+                        ${leftGK ? svgPlayer(x0 + 23, cy, 'gk', 'TW') : svgMiniGoalV(x0 + 13, cy - 7, 6, 14)}
+                        ${rightGK ? svgPlayer(x0 + w - 23, cy, 'gk', 'TW') : svgMiniGoalV(x0 + w - 19, cy - 7, 6, 14)}
+                        ${svgPlayer(x0 + w * 0.28, y0 + h * 0.34, 'player')}
+                        ${svgPlayer(x0 + w * 0.34, y0 + h * 0.68, 'player')}
+                        ${svgPlayer(cx - 10, cy, 'player')}
+                        ${svgPlayer(x0 + w * 0.68, y0 + h * 0.36, 'player')}
+                        ${svgPlayer(x0 + w * 0.38, y0 + h * 0.38, 'opp')}
+                        ${svgPlayer(cx + 10, cy + 4, 'opp')}
+                        ${svgPlayer(x0 + w * 0.70, y0 + h * 0.68, 'opp')}
+                        ${players >= 15 ? svgPlayer(cx, y0 + h * 0.25, 'neutral', 'J') : ''}
+                        ${svgArrow(cx - 6, cy - 2, x0 + w * 0.64, y0 + h * 0.36, 'pass')}
+                        ${svgArrow(x0 + w * 0.72, y0 + h * 0.37, x0 + w - 16, cy - 4, 'shot')}
+                    `;
+                }
+            }
+        }
+
+        function renderDrillDiagramSVG(drill, pitchPlan, slotLayoutMode, sizeVariant = 'card') {
+            const twoFields = resolveShowTwoFields(drill, pitchPlan, slotLayoutMode);
+            const heightClass = sizeVariant === 'modal' ? 'h-64 sm:h-72' : 'h-44 sm:h-48';
+
+            const defs = `
+                <defs>
+                    <marker id="arr-pass" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="5.2" markerHeight="5.2" orient="auto-start-reverse">
+                        <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#e0f2fe"/>
+                    </marker>
+                    <marker id="arr-run" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="5.2" markerHeight="5.2" orient="auto-start-reverse">
+                        <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#fde047"/>
+                    </marker>
+                    <marker id="arr-shot" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="5.6" markerHeight="5.6" orient="auto-start-reverse">
+                        <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#4ade80"/>
+                    </marker>
+                </defs>
+            `;
+
+            const pitchFrame = (x, y, w, h, label) => `
+                <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="6" fill="#047857" stroke="rgba(255,255,255,0.78)" stroke-width="1.6"/>
+                <line x1="${x + w / 2}" y1="${y}" x2="${x + w / 2}" y2="${y + h}" stroke="rgba(255,255,255,0.28)" stroke-width="1"/>
+                <circle cx="${x + w / 2}" cy="${y + h / 2}" r="${Math.min(w, h) * 0.13}" fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="1"/>
+                <text x="${x + 8}" y="${y + 11}" font-size="7.5" font-weight="800" fill="rgba(255,255,255,0.85)">${label}</text>
+            `;
+
+            const players = parseInt(document.getElementById('players-input')?.value || '14', 10);
+            const gk = parseInt(document.getElementById('gk-input')?.value || '2', 10);
+
+            let innerSvg = '';
+            if (twoFields) {
+                innerSvg = `
+                    ${pitchFrame(10, 10, 272, 166, 'FELD A · GANZER PLATZ')}
+                    ${renderSpecificDrillContent(drill, 10, 10, 272, 166, players, gk, false)}
+                    ${pitchFrame(298, 10, 272, 166, 'FELD B · PARALLEL')}
+                    ${renderSpecificDrillContent(drill, 298, 10, 272, 166, players, gk, true)}
+                `;
+            } else {
+                innerSvg = `
+                    ${pitchFrame(12, 10, 556, 166, 'GANZER PLATZ · EINZELAUFBAU')}
+                    ${renderSpecificDrillContent(drill, 12, 10, 556, 166, players, gk, false)}
+                `;
+            }
+
+            return `
+                <div class="diagram-svg-box bg-emerald-950/60 border border-emerald-500/30 rounded-xl p-2">
+                    <svg viewBox="0 0 580 186" class="w-full ${heightClass} block select-none" role="img" aria-label="Aufbaugrafik: ${escapeHtml(drill.title)}">
+                        ${defs}
+                        ${innerSvg}
+                    </svg>
+                </div>
+            `;
+        }
+
+        // Load user-created drills from localStorage (always marked as 'mine')
+        function loadCustomDrills() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) return;
+                const parsed = JSON.parse(raw);
+                if (!Array.isArray(parsed)) return;
+                const existingIds = new Set(state.drills.map(d => d.id));
+                parsed.forEach(item => {
+                    if (item && item.id && item.title && !existingIds.has(item.id)) {
+                        state.drills.unshift({
+                            ...item,
+                            source: 'mine',
+                            diagramType: item.diagramType || 'rondo_6v2',
+                            originTag: item.originTag || 'Eigene Übung · Meine Übung'
+                        });
+                        existingIds.add(item.id);
+                    }
+                });
+            } catch (err) {
+                console.warn('Fehler beim Laden eigener Übungen:', err);
+            }
+        }
+
+        function saveCustomDrills() {
+            try {
+                const customOnly = state.drills.filter(d => String(d.id).startsWith('custom-'));
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(customOnly));
+            } catch (err) {
+                console.warn('Fehler beim Speichern eigener Übungen:', err);
+            }
+        }
+
+        // Init
+        document.addEventListener('DOMContentLoaded', () => {
+            loadCustomDrills();
+            syncCadreSummary();
+            updatePoolStats();
+            generateTrainingPlan();
+            renderCatalog();
+        });
+
+        let toastTimer = null;
+        function showToast(message) {
+            const banner = document.getElementById('toast-banner');
+            const textEl = document.getElementById('toast-message');
+            if (!banner || !textEl) return;
+            textEl.textContent = message;
+            banner.classList.remove('hidden');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => banner.classList.add('hidden'), 3000);
+        }
+
+        function toggleGlobalDiagramLayout() {
+            const order = ['auto', 'single', 'double'];
+            const next = order[(order.indexOf(state.globalLayoutMode) + 1) % order.length];
+            state.globalLayoutMode = next;
+            state.plan.forEach(s => { s.layoutMode = 'auto'; });
+
+            const labelMap = {
+                auto: 'Skizze: Auto',
+                single: 'Skizze: 1 Feld',
+                double: 'Skizze: 2x Parallel'
+            };
+            const el = document.getElementById('label-global-layout');
+            if (el) el.textContent = labelMap[next];
+
+            renderPlan();
+            showToast(`Skizzenmodus: ${labelMap[next].replace('Skizze: ', '')}`);
+        }
+
+        function toggleSlotLayout(idx) {
+            if (!state.plan[idx]) return;
+            const cur = state.plan[idx].layoutMode || 'auto';
+            const next = cur === 'auto' ? 'double' : (cur === 'double' ? 'single' : 'auto');
+            state.plan[idx].layoutMode = next;
+            renderPlan();
+        }
+
+        // Switch between Planner and Catalog tabs
+        function switchTab(tab) {
+            const plannerSec = document.getElementById('view-planner');
+            const catalogSec = document.getElementById('view-catalog');
+            const navPlanner = document.getElementById('nav-planner');
+            const navCatalog = document.getElementById('nav-catalog');
+
+            if (tab === 'catalog') {
+                plannerSec.classList.add('hidden');
+                catalogSec.classList.remove('hidden');
+                navCatalog.className = 'px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold transition bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 flex items-center gap-1.5';
+                navPlanner.className = 'px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold transition text-slate-400 hover:text-slate-100 hover:bg-slate-800/80 border border-transparent flex items-center gap-1.5';
+                renderCatalog();
+            } else {
+                catalogSec.classList.add('hidden');
+                plannerSec.classList.remove('hidden');
+                navPlanner.className = 'px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold transition bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 flex items-center gap-1.5';
+                navCatalog.className = 'px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold transition text-slate-400 hover:text-slate-100 hover:bg-slate-800/80 border border-transparent flex items-center gap-1.5';
+            }
+        }
+
+        // Set global source filter from header buttons
+        function setSourceFilter(source) {
+            state.sourceFilter = source;
+            const selectEl = document.getElementById('source-select');
+            if (selectEl) selectEl.value = source;
+            syncSourceButtons(source);
+            generateTrainingPlan();
+        }
+
+        function syncSourceButtons(source) {
+            state.sourceFilter = source;
+            document.querySelectorAll('.header-source-btn').forEach(btn => {
+                const s = btn.getAttribute('data-source');
+                if (s === source) {
+                    if (s === 'mine') {
+                        btn.className = 'header-source-btn px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition bg-amber-500/20 text-amber-300 border border-amber-500/40 flex items-center gap-1.5';
+                    } else if (s === 'ai') {
+                        btn.className = 'header-source-btn px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition bg-indigo-500/20 text-indigo-300 border border-indigo-500/40 flex items-center gap-1.5';
+                    } else {
+                        btn.className = 'header-source-btn px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 flex items-center gap-1.5';
+                    }
+                } else {
+                    btn.className = 'header-source-btn px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition text-slate-400 hover:text-slate-100 border border-transparent flex items-center gap-1.5';
+                }
+            });
+        }
+
+        // Sync player and GK counters
+        function syncCadreSummary() {
+            const players = parseInt(document.getElementById('players-input').value, 10);
+            const gk = parseInt(document.getElementById('gk-input').value, 10);
+            document.getElementById('players-display').textContent = players;
+            document.getElementById('gk-display').textContent = gk;
+            document.getElementById('info-total-headcount').textContent =
+                `${players + gk} Personen (${players} + ${gk} TW)`;
+        }
+
+        // Select total training duration
+        function selectDuration(mins) {
+            document.getElementById('duration-input').value = mins;
+            document.querySelectorAll('.dur-btn').forEach(btn => {
+                const v = parseInt(btn.getAttribute('data-dur'), 10);
+                if (v === mins) {
+                    btn.className = 'dur-btn py-2 text-xs font-bold rounded-lg border border-emerald-500/60 bg-emerald-500/20 text-emerald-300 transition';
+                } else {
+                    btn.className = 'dur-btn py-2 text-xs font-bold rounded-lg border border-slate-700 bg-slate-800 text-slate-300 hover:border-emerald-500/50 transition';
+                }
+            });
+            generateTrainingPlan();
+        }
+
+        function updatePoolStats() {
+            const mineCount = state.drills.filter(d => d.source === 'mine').length;
+            const aiCount = state.drills.filter(d => d.source === 'ai').length;
+            document.getElementById('nav-catalog-count').textContent = state.drills.length;
+            document.getElementById('info-pool-stats').textContent = `${mineCount} Meine · ${aiCount} KI`;
+        }
+
+        function matchesDrill(drill, players, gk, sourceMode) {
+            if (sourceMode !== 'all' && drill.source !== sourceMode) return false;
+            return players >= drill.minPlayers &&
+                   players <= drill.maxPlayers &&
+                   gk >= drill.minGK &&
+                   gk <= drill.maxGK;
+        }
+
+        function shuffle(arr) {
+            const copy = [...arr];
+            for (let i = copy.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [copy[i], copy[j]] = [copy[j], copy[i]];
+            }
+            return copy;
+        }
+
+        function getMainBlockCount(duration) {
+            if (duration <= 60) return 2;
+            if (duration <= 90) return 3;
+            return 4;
+        }
+
+        // Generate plan: Phase 1 Warm-up -> Phase 2 Main blocks -> Phase 3 Closing game
+        function generateTrainingPlan() {
+            const players = parseInt(document.getElementById('players-input').value, 10);
+            const gk = parseInt(document.getElementById('gk-input').value, 10);
+            const targetDuration = parseInt(document.getElementById('duration-input').value, 10);
+            const focus = document.getElementById('focus-input').value;
+            const sourceMode = document.getElementById('source-select').value;
+
+            let fallbackUsed = false;
+
+            // 1. Warm-up
+            let warmPool = state.drills.filter(d => d.phase === 'Erwärmung' && matchesDrill(d, players, gk, sourceMode));
+            if (warmPool.length === 0) {
+                warmPool = state.drills.filter(d => d.phase === 'Erwärmung' && matchesDrill(d, players, gk, 'all'));
+                if (sourceMode !== 'all') fallbackUsed = true;
+            }
+            if (warmPool.length === 0) {
+                warmPool = state.drills.filter(d => d.phase === 'Erwärmung');
+                fallbackUsed = true;
+            }
+
+            // 2. Main blocks
+            let mainPool = state.drills.filter(d => {
+                if (d.phase !== 'Hauptteil') return false;
+                if (focus !== 'all' && d.focus !== focus) return false;
+                return matchesDrill(d, players, gk, sourceMode);
+            });
+            if (mainPool.length === 0 && focus !== 'all') {
+                mainPool = state.drills.filter(d => d.phase === 'Hauptteil' && d.focus === focus && matchesDrill(d, players, gk, 'all'));
+                if (sourceMode !== 'all') fallbackUsed = true;
+            }
+            if (mainPool.length === 0) {
+                mainPool = state.drills.filter(d => d.phase === 'Hauptteil' && matchesDrill(d, players, gk, sourceMode));
+                if (focus !== 'all') fallbackUsed = true;
+            }
+            if (mainPool.length === 0) {
+                mainPool = state.drills.filter(d => d.phase === 'Hauptteil');
+                fallbackUsed = true;
+            }
+
+            // 3. Closing game
+            let finPool = state.drills.filter(d => d.phase === 'Abschlussspiel' && matchesDrill(d, players, gk, sourceMode));
+            if (finPool.length === 0) {
+                finPool = state.drills.filter(d => d.phase === 'Abschlussspiel' && matchesDrill(d, players, gk, 'all'));
+                if (sourceMode !== 'all') fallbackUsed = true;
+            }
+            if (finPool.length === 0) {
+                finPool = state.drills.filter(d => d.phase === 'Abschlussspiel');
+                fallbackUsed = true;
+            }
+
+            const noteEl = document.getElementById('plan-fallback-note');
+            const noteText = document.getElementById('plan-fallback-text');
+            if (fallbackUsed) {
+                noteText.textContent = 'Für die exakte Kombination aus Herkunft, Schwerpunkt und Kadergröße wurden ergänzende Übungen aus dem Gesamtkatalog ergänzt.';
+                noteEl.classList.remove('hidden');
+            } else {
+                noteEl.classList.add('hidden');
+            }
+
+            const warmDrill = shuffle(warmPool)[0];
+            const mainCount = getMainBlockCount(targetDuration);
+            const shuffledMains = shuffle(mainPool);
+            const mainDrills = [];
+            for (let i = 0; i < mainCount; i++) {
+                mainDrills.push(shuffledMains[i % shuffledMains.length]);
+            }
+            const finDrill = shuffle(finPool)[0];
+
+            const slots = [
+                { drillId: warmDrill.id, duration: warmDrill.duration, layoutMode: 'auto' },
+                ...mainDrills.map(d => ({ drillId: d.id, duration: d.duration, layoutMode: 'auto' })),
+                { drillId: finDrill.id, duration: finDrill.duration, layoutMode: 'auto' }
+            ];
+
+            state.plan = scaleDurations(slots, targetDuration);
+            renderPlan();
+        }
+
+        function scaleDurations(slots, targetTotal) {
+            if (!slots.length) return [];
+            const step = 5;
+            const currentSum = slots.reduce((sum, s) => sum + s.duration, 0);
+            if (currentSum === targetTotal) return slots;
+
+            const factor = targetTotal / Math.max(step, currentSum);
+            const scaled = slots.map(s => ({
+                ...s,
+                duration: Math.max(step, Math.round((s.duration * factor) / step) * step)
+            }));
+
+            let diff = targetTotal - scaled.reduce((sum, s) => sum + s.duration, 0);
+            let safety = 0;
+            while (diff !== 0 && safety < 120) {
+                for (let i = 0; i < scaled.length && diff !== 0; i++) {
+                    if (diff > 0) {
+                        scaled[i].duration += step;
+                        diff -= step;
+                    } else if (diff < 0 && scaled[i].duration > step) {
+                        scaled[i].duration -= step;
+                        diff += step;
+                    }
+                }
+                safety++;
+            }
+            return scaled;
+        }
+
+        function adjustSlotDuration(idx, delta) {
+            if (!state.plan[idx]) return;
+            state.plan[idx].duration = Math.max(5, Math.min(60, state.plan[idx].duration + delta));
+            renderPlan();
+        }
+
+        function moveSlot(idx, dir) {
+            const targetIdx = idx + dir;
+            if (targetIdx < 0 || targetIdx >= state.plan.length) return;
+            const temp = state.plan[idx];
+            state.plan[idx] = state.plan[targetIdx];
+            state.plan[targetIdx] = temp;
+            renderPlan();
+        }
+
+        // Dynamic title for closing game based on players & goalkeepers
+        function getDynamicTitle(drill, players, gk) {
+            if (drill.phase !== 'Abschlussspiel') return drill.title;
+
+            const half = Math.floor(players / 2);
+            const odd = players % 2 === 1;
+            const extra = players >= 16
+                ? (odd ? ' + 1 Joker & Wechselspieler' : ' + Wechselspieler')
+                : (odd ? ' + 1 Joker/Anspieler' : '');
+
+            if (gk >= 2) {
+                return `${drill.title} (${half} vs. ${half}${extra} + 2 TW · Ganzer Platz)`;
+            }
+            if (gk === 1) {
+                return `${drill.title} (${half} vs. ${half}${extra} · 1 TW + Minitore/Rotation)`;
+            }
+            return `${drill.title} (${half} vs. ${half}${extra} · Ohne TW auf Minitore)`;
+        }
+
+        /**
+         * Dynamische Feld- und Gruppenberechnung auf dem ganzen Platz
+         */
+        function getPitchPlan(drill, players, gk) {
+            if (drill.phase === 'Abschlussspiel') {
+                const half = Math.floor(players / 2);
+                const odd = players % 2 === 1;
+                const extra = players >= 16
+                    ? (odd ? ' + 1 Joker & fliegende Wechsel' : ' + fliegende Wechsel')
+                    : (odd ? ' + 1 Joker/Anspieler' : '');
+                if (gk >= 2) {
+                    return {
+                        badge: '1 Großes Feld · 2 TW',
+                        twoFields: false,
+                        text: `Ganzer Platz: ${half} vs. ${half}${extra} auf zwei Tore mit je 1 Torhüter.`
+                    };
+                }
+                if (gk === 1) {
+                    return {
+                        badge: '1 Großes Feld · 1 TW + Minitore',
+                        twoFields: false,
+                        text: `Ganzer Platz: ${half} vs. ${half}${extra}; 1 TW im Großtor, Gegenseite mit Minitoren oder TW-Wechsel.`
+                    };
+                }
+                return {
+                    badge: '1 Feld · Ohne TW (Minitore)',
+                    twoFields: false,
+                    text: `Ganzer Platz: ${half} vs. ${half}${extra} auf Minitore ohne Torhüter.`
+                };
+            }
+
+            if (drill.id === 'mine-ht-turnier-2v2-1v1') {
+                const fields = players >= 14 ? 3 : 2;
+                return {
+                    badge: `${fields} Felder (Ganzer Platz)`,
+                    twoFields: true,
+                    text: `Auf dem ganzen Platz ${fields} Felder (ca. 18x12 m) mit Auf-/Abstieg aufbauen; ca. ${Math.max(2, Math.floor(players / (fields * 2)))} Teams pro Bereich.`
+                };
+            }
+
+            if (drill.id === 'mine-ht-zirkeltraining-5-stationen') {
+                const perStation = Math.max(1, Math.ceil(players / 5));
+                return {
+                    badge: '5 Stationen (Ganzer Platz)',
+                    twoFields: players >= 16,
+                    text: `Ca. ${perStation} Feldspieler pro Station (${gk} TW einbinden); ab 16 Feldspielern Stationen mit Wartezeit doppeln.`
+                };
+            }
+
+            if (drill.id === 'mine-ht-ecke-offensive-var7') {
+                return {
+                    badge: '1 Strafraum / 1 Tor',
+                    twoFields: false,
+                    text: `Auf 1 Tor trainieren (1 Schütze, 3–4 im Strafraum, 1 Rückraum, 1–2 Absicherung gegen ${Math.max(1, gk)} TW + 4–5 Verteidiger; restliche Spieler im Wechsel).`
+                };
+            }
+
+            const singleBigPitchIds = new Set([
+                'mine-ht-aufbau-hohes-pressing',
+                'mine-ht-3-zonen-spiel',
+                'mine-ht-spielaufbau-7v5-8v6',
+                'mine-ht-rondo-flanke-abschluss',
+                'mine-ht-6v6-2-neutrale',
+                'mine-ht-spielform-umschalten-6v6-7v7',
+                'ai-ht-3-linien-aufbau-trigger',
+                'ai-ht-positions-verlagerung-3-zonen-druck',
+                'ai-ht-pressingfalle-fluegel-umschalten'
+            ]);
+
+            if (singleBigPitchIds.has(drill.id)) {
+                return {
+                    badge: '1 Großes Feld (Ganzer Platz)',
+                    twoFields: false,
+                    text: `Raumaufbau für ${players} Feldspieler & ${gk} TW auf 1 großem Feld mit kurzen Belastungsblöcken und zügigen Wechseln.`
+                };
+            }
+
+            if (players >= 12 || drill.preferTwoFields) {
+                const half = Math.floor(players / 2);
+                const rem = players % 2;
+                const gkInfo = gk >= 2
+                    ? '1 TW pro Feld.'
+                    : (gk === 1 ? '1 TW an einem Feld, zweites Feld mit Minitoren/Anspielern.' : 'Ohne TW / mit Minitoren.');
+                return {
+                    badge: `2 Parallele Felder (${half} / ${half + rem} SP)`,
+                    twoFields: true,
+                    text: `Auf dem ganzen Platz 2 Felder parallel aufbauen (~${half} bzw. ${half + rem} Feldspieler pro Feld) für hohe Ballkontakte und kurze Wartezeiten. ${gkInfo}`
+                };
+            }
+
+            return {
+                badge: `1 Feld (${players} SP · ${gk} TW)`,
+                twoFields: false,
+                text: `Für ${players} Feldspieler und ${gk} TW reicht 1 kompaktes Feld auf dem ganzen Platz mit hoher Intensität.`
+            };
+        }
+
+        function getOriginBadgeHtml(drill) {
+            if (drill.source === 'mine') {
+                return `
+                    <span class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/35 flex items-center gap-1">
+                        <i class="fa-solid fa-user-check"></i>
+                        <span>Meine Übung</span>
+                    </span>
+                `;
+            }
+            return `
+                <span class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-indigo-500/15 text-indigo-300 border border-indigo-500/35 flex items-center gap-1">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i>
+                    <span>KI-Übung</span>
+                </span>
+            `;
+        }
+
+        function renderPlan() {
+            const container = document.getElementById('plan-cards-container');
+            const players = parseInt(document.getElementById('players-input').value, 10);
+            const gk = parseInt(document.getElementById('gk-input').value, 10);
+            const targetDuration = parseInt(document.getElementById('duration-input').value, 10);
+            const focus = document.getElementById('focus-input').value;
+            const sourceMode = document.getElementById('source-select').value;
+
+            const totalMins = state.plan.reduce((s, item) => s + item.duration, 0);
+            document.getElementById('badge-duration').textContent = `${totalMins} Min. (Ziel: ${targetDuration}')`;
+            document.getElementById('badge-focus').textContent = focus === 'all' ? 'Alle / Ausgewogen' : focus;
+
+            const sourceBadge = document.getElementById('badge-source');
+            if (sourceMode === 'mine') {
+                sourceBadge.textContent = 'Nur meine Übungen';
+                sourceBadge.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/35';
+            } else if (sourceMode === 'ai') {
+                sourceBadge.textContent = 'Nur KI-Übungen';
+                sourceBadge.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/35';
+            } else {
+                sourceBadge.textContent = 'Alle Übungen (Meine + KI)';
+                sourceBadge.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-slate-800 text-slate-200 border border-slate-700';
+            }
+
+            document.getElementById('plan-summary-subtitle').textContent =
+                `${players} Feldspieler · ${gk} Torhüter · Ganzer Platz · ${state.plan.length} Blöcke`;
+
+            document.getElementById('print-meta-line').textContent =
+                `Datum: ${new Date().toLocaleDateString('de-DE')} | Platz: Ganzer Platz | Feldspieler: ${players} | Torhüter: ${gk} | Dauer: ${totalMins} Min. | Schwerpunkt: ${focus === 'all' ? 'Ausgewogen' : focus}`;
+
+            container.innerHTML = '';
+
+            state.plan.forEach((slot, idx) => {
+                const drill = state.drills.find(d => d.id === slot.drillId);
+                if (!drill) return;
+
+                let phaseTitle = `Phase ${idx + 1} · Hauptteil`;
+                let stripeClass = 'bg-emerald-500';
+                let phaseBadgeClass = 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30';
+
+                if (drill.phase === 'Erwärmung') {
+                    phaseTitle = 'Phase 1 · Erwärmung';
+                    stripeClass = 'bg-amber-400';
+                    phaseBadgeClass = 'bg-amber-500/15 text-amber-300 border-amber-500/30';
+                } else if (drill.phase === 'Abschlussspiel') {
+                    phaseTitle = `Phase ${idx + 1} · Abschlussspiel`;
+                    stripeClass = 'bg-sky-400';
+                    phaseBadgeClass = 'bg-sky-500/15 text-sky-300 border-sky-500/30';
+                }
+
+                const titleStr = getDynamicTitle(drill, players, gk);
+                const pitchPlan = getPitchPlan(drill, players, gk);
+                const isTwoShown = resolveShowTwoFields(drill, pitchPlan, slot.layoutMode);
+                const pitchBadgeClass = pitchPlan.twoFields
+                    ? 'bg-teal-500/15 text-teal-300 border-teal-500/35'
+                    : 'bg-slate-800/90 text-slate-300 border-slate-700';
+
+                const originAccentBorder = drill.source === 'mine'
+                    ? 'border-amber-500/30'
+                    : 'border-indigo-500/30';
+
+                const coachingItems = (drill.coaching || [])
+                    .map(c => `<li class="leading-snug">${escapeHtml(c)}</li>`)
+                    .join('');
+
+                const slotModeLabel = (slot.layoutMode && slot.layoutMode !== 'auto')
+                    ? (slot.layoutMode === 'double' ? '2x Parallel' : '1 Feld')
+                    : (isTwoShown ? 'Auto: 2x Parallel' : 'Auto: 1 Feld');
+
+                const card = document.createElement('article');
+                card.className = `print-card bg-slate-900/90 border ${originAccentBorder} rounded-2xl p-5 shadow-lg relative overflow-hidden`;
+                card.innerHTML = `
+                    <div class="absolute left-0 top-0 bottom-0 w-1.5 ${stripeClass} no-print"></div>
+
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <span class="text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-lg border ${phaseBadgeClass}">
+                                ${phaseTitle}
+                            </span>
+                            ${getOriginBadgeHtml(drill)}
+                            <span class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-slate-800/90 text-slate-300 border border-slate-700/80">
+                                ${escapeHtml(drill.focus)}
+                            </span>
+                            <span class="text-xs font-semibold px-2.5 py-1 rounded-lg border ${pitchBadgeClass}">
+                                <i class="fa-solid fa-border-all mr-1"></i>${escapeHtml(pitchPlan.badge)}
+                            </span>
+                        </div>
+
+                        <div class="flex items-center gap-1.5 no-print">
+                            <!-- Move up / down -->
+                            <button type="button" onclick="moveSlot(${idx}, -1)" ${idx === 0 ? 'disabled' : ''}
+                                class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-35 text-slate-300 flex items-center justify-center text-xs transition"
+                                title="Nach oben">
+                                <i class="fa-solid fa-arrow-up"></i>
+                            </button>
+                            <button type="button" onclick="moveSlot(${idx}, 1)" ${idx === state.plan.length - 1 ? 'disabled' : ''}
+                                class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-35 text-slate-300 flex items-center justify-center text-xs transition"
+                                title="Nach unten">
+                                <i class="fa-solid fa-arrow-down"></i>
+                            </button>
+
+                            <!-- Duration controls -->
+                            <div class="flex items-center bg-slate-950 border border-slate-700 rounded-xl px-1.5 py-1 gap-1">
+                                <button type="button" onclick="adjustSlotDuration(${idx}, -5)"
+                                    class="w-6 h-6 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center text-xs transition"
+                                    title="-5 Min.">-</button>
+                                <span class="text-xs font-mono font-bold text-emerald-300 min-w-[44px] text-center">${slot.duration} Min</span>
+                                <button type="button" onclick="adjustSlotDuration(${idx}, 5)"
+                                    class="w-6 h-6 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center text-xs transition"
+                                    title="+5 Min.">+</button>
+                            </div>
+
+                            <!-- Swap button -->
+                            <button type="button" onclick="openSwapModal(${idx})"
+                                class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold transition flex items-center gap-1.5">
+                                <i class="fa-solid fa-shuffle text-emerald-400"></i>
+                                <span>Tauschen</span>
+                            </button>
+                        </div>
+                        <span class="hidden print:inline text-xs font-bold">${slot.duration} Min.</span>
+                    </div>
+
+                    <h3 class="text-lg font-extrabold text-white print-text mb-1">${escapeHtml(titleStr)}</h3>
+                    <div class="text-[11px] text-slate-400 print-muted mb-2">
+                        <i class="fa-solid fa-tag mr-1 text-slate-500"></i>Quelle: ${escapeHtml(drill.originTag || (drill.source === 'mine' ? 'Meine Übung' : 'KI-Übung'))}
+                    </div>
+                    <p class="text-sm text-slate-300 print-muted leading-relaxed mb-4">${escapeHtml(drill.description)}</p>
+
+                    <!-- SVG Tactical Sketch Box -->
+                    <div class="mb-4">
+                        <div class="flex items-center justify-between gap-2 mb-1.5 flex-wrap">
+                            <span class="text-xs font-bold text-slate-300 print-text flex items-center gap-1.5">
+                                <i class="fa-solid fa-drafting-compass text-emerald-400"></i>
+                                <span>Aufbaugrafik (${escapeHtml(slotModeLabel)})</span>
+                            </span>
+                            <div class="flex items-center gap-1.5 no-print">
+                                <button type="button" onclick="toggleSlotLayout(${idx})"
+                                    class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-[11px] font-semibold transition flex items-center gap-1">
+                                    <i class="fa-solid fa-columns text-teal-400"></i>
+                                    <span>1 Feld / 2x Parallel</span>
+                                </button>
+                                <button type="button" onclick="openDetailModal('${drill.id}', '${slot.layoutMode || 'auto'}')"
+                                    class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-[11px] font-semibold transition flex items-center gap-1">
+                                    <i class="fa-solid fa-up-right-and-down-left-from-center text-emerald-400"></i>
+                                    <span>Großansicht</span>
+                                </button>
+                            </div>
+                        </div>
+                        ${renderDrillDiagramSVG(drill, pitchPlan, slot.layoutMode, 'card')}
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                        <div class="print-box bg-slate-950/75 border border-slate-800 rounded-xl p-3.5 space-y-2">
+                            <div class="font-bold text-slate-200 print-text flex items-center gap-1.5">
+                                <i class="fa-solid fa-vector-square text-emerald-400"></i>
+                                <span>Aufbau &amp; Ganzer Platz</span>
+                            </div>
+                            <p class="text-slate-400 print-muted leading-relaxed">${escapeHtml(drill.setup)}</p>
+                            <p class="text-emerald-300/90 print-muted leading-relaxed pt-1 border-t border-slate-800/80">
+                                <strong>Feld- &amp; Gruppenhinweis:</strong> ${escapeHtml(pitchPlan.text)}
+                            </p>
+                        </div>
+
+                        <div class="print-box bg-slate-950/75 border border-slate-800 rounded-xl p-3.5">
+                            <div class="font-bold text-slate-200 print-text mb-1 flex items-center gap-1.5">
+                                <i class="fa-solid fa-bullhorn text-teal-400"></i>
+                                <span>Coaching-Punkte</span>
+                            </div>
+                            <ul class="list-disc list-inside text-slate-400 print-muted space-y-1">
+                                ${coachingItems}
+                            </ul>
+                        </div>
+                    </div>
+
+                    <div class="mt-3 pt-2.5 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400 print-muted">
+                        <span><i class="fa-solid fa-users mr-1 text-slate-500"></i>Feldspieler: ${drill.minPlayers}–${drill.maxPlayers}</span>
+                        <span><i class="fa-solid fa-shield-halved mr-1 text-slate-500"></i>Torhüter: ${drill.minGK}–${drill.maxGK}</span>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        // ==================== SWAP MODAL ====================
+        function openSwapModal(slotIndex) {
+            const slot = state.plan[slotIndex];
+            if (!slot) return;
+            const currentDrill = state.drills.find(d => d.id === slot.drillId);
+            if (!currentDrill) return;
+
+            state.activeSwapIndex = slotIndex;
+            state.swapSource = document.getElementById('source-select').value || 'all';
+            syncSwapSourceButtons();
+            renderSwapList(currentDrill);
+
+            const modal = document.getElementById('swap-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function setSwapSource(src) {
+            state.swapSource = src;
+            syncSwapSourceButtons();
+            if (state.activeSwapIndex !== null && state.plan[state.activeSwapIndex]) {
+                const currentDrill = state.drills.find(d => d.id === state.plan[state.activeSwapIndex].drillId);
+                if (currentDrill) renderSwapList(currentDrill);
+            }
+        }
+
+        function syncSwapSourceButtons() {
+            document.querySelectorAll('.swap-src-btn').forEach(btn => {
+                const s = btn.getAttribute('data-swap-source');
+                if (s === state.swapSource) {
+                    if (s === 'mine') {
+                        btn.className = 'swap-src-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40';
+                    } else if (s === 'ai') {
+                        btn.className = 'swap-src-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/40';
+                    } else {
+                        btn.className = 'swap-src-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+                    }
+                } else {
+                    btn.className = 'swap-src-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-800 text-slate-300 border border-slate-700 hover:border-slate-500';
+                }
+            });
+        }
+
+        function renderSwapList(currentDrill) {
+            const players = parseInt(document.getElementById('players-input').value, 10);
+            const gk = parseInt(document.getElementById('gk-input').value, 10);
+
+            document.getElementById('swap-modal-title').textContent = `Tauschen für: ${currentDrill.title}`;
+            document.getElementById('swap-modal-subtitle').textContent =
+                `Phase: ${currentDrill.phase} · ${players} Feldspieler & ${gk} Torhüter`;
+
+            const listEl = document.getElementById('swap-modal-list');
+            listEl.innerHTML = '';
+
+            let candidates = state.drills.filter(d =>
+                d.phase === currentDrill.phase &&
+                d.id !== currentDrill.id &&
+                matchesDrill(d, players, gk, state.swapSource)
+            );
+
+            if (candidates.length === 0) {
+                candidates = state.drills.filter(d =>
+                    d.phase === currentDrill.phase &&
+                    d.id !== currentDrill.id &&
+                    (state.swapSource === 'all' || d.source === state.swapSource)
+                );
+            }
+
+            if (candidates.length === 0) {
+                listEl.innerHTML = `<div class="text-center text-xs text-slate-400 py-6">Keine passenden Alternativen in dieser Herkunft gefunden.</div>`;
+                return;
+            }
+
+            candidates.forEach(cand => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.onclick = () => confirmSwap(cand.id);
+                btn.className = 'w-full text-left p-3.5 rounded-xl bg-slate-950/80 hover:bg-slate-800 border border-slate-800 hover:border-emerald-500/40 transition block';
+                btn.innerHTML = `
+                    <div class="flex items-center justify-between gap-2 mb-1 flex-wrap">
+                        <span class="font-bold text-sm text-white">${escapeHtml(getDynamicTitle(cand, players, gk))}</span>
+                        <div class="flex items-center gap-1.5">
+                            ${getOriginBadgeHtml(cand)}
+                            <span class="text-[11px] font-semibold px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">${escapeHtml(cand.focus)}</span>
+                        </div>
+                    </div>
+                    <p class="text-xs text-slate-400 line-clamp-2 mb-1.5">${escapeHtml(cand.description)}</p>
+                    <div class="text-[11px] text-slate-500 flex items-center gap-3">
+                        <span>${cand.minPlayers}–${cand.maxPlayers} Feldspieler</span>
+                        <span>${cand.minGK}–${cand.maxGK} TW</span>
+                        <span>ca. ${cand.duration} Min.</span>
+                    </div>
+                `;
+                listEl.appendChild(btn);
+            });
+        }
+
+        function confirmSwap(newDrillId) {
+            if (state.activeSwapIndex === null) return;
+            const newDrill = state.drills.find(d => d.id === newDrillId);
+            if (newDrill && state.plan[state.activeSwapIndex]) {
+                state.plan[state.activeSwapIndex].drillId = newDrill.id;
+                state.plan[state.activeSwapIndex].layoutMode = 'auto';
+                renderPlan();
+                showToast(`Getauscht gegen: "${newDrill.title}"`);
+            }
+            closeSwapModal();
+        }
+
+        function closeSwapModal() {
+            const modal = document.getElementById('swap-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            state.activeSwapIndex = null;
+        }
+
+        // ==================== CREATE OWN DRILL MODAL ====================
+        function openCreateModal() {
+            const modal = document.getElementById('create-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            document.getElementById('new-title').focus();
+        }
+
+        function closeCreateModal() {
+            const modal = document.getElementById('create-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function handleCreateDrill() {
+            const title = document.getElementById('new-title').value.trim();
+            const phase = document.getElementById('new-phase').value;
+            const focus = document.getElementById('new-focus').value;
+            const minP = parseInt(document.getElementById('new-min-p').value, 10) || 4;
+            const maxP = parseInt(document.getElementById('new-max-p').value, 10) || 28;
+            const minGK = parseInt(document.getElementById('new-min-gk').value, 10) || 0;
+            const maxGK = parseInt(document.getElementById('new-max-gk').value, 10) || 4;
+            const duration = parseInt(document.getElementById('new-duration').value, 10) || 15;
+            const setup = document.getElementById('new-setup').value.trim() || 'Aufbau mit Hütchen, Bällen und ggf. Toren/Minitoren auf dem ganzen Platz.';
+            const description = document.getElementById('new-desc').value.trim();
+            const coachingRaw = document.getElementById('new-coaching').value.trim();
+            const diagramType = document.getElementById('new-diagram-preset')?.value || 'rondo_6v2';
+            const coaching = coachingRaw
+                ? coachingRaw.split(',').map(s => s.trim()).filter(Boolean)
+                : ['Saubere Technik', 'Aktive Kommunikation'];
+
+            if (!title || !description) return;
+
+            const newDrill = {
+                id: 'custom-' + Date.now(),
+                source: 'mine',
+                diagramType,
+                originTag: 'Eigene Übung · Meine Übung',
+                title,
+                phase,
+                focus,
+                minPlayers: Math.min(minP, maxP),
+                maxPlayers: Math.max(minP, maxP),
+                minGK: Math.min(minGK, maxGK),
+                maxGK: Math.max(minGK, maxGK),
+                duration,
+                preferTwoFields: false,
+                setup,
+                description,
+                coaching
+            };
+
+            state.drills.unshift(newDrill);
+            saveCustomDrills();
+            updatePoolStats();
+            document.getElementById('create-drill-form').reset();
+            closeCreateModal();
+            renderCatalog();
+            generateTrainingPlan();
+            showToast(`„${title}“ als „Meine Übung“ gespeichert.`);
+        }
+
+        // ==================== CATALOG VIEW ====================
+        function renderCatalog() {
+            const search = (document.getElementById('catalog-search')?.value || '').trim().toLowerCase();
+            const srcFilter = document.getElementById('catalog-source')?.value || 'all';
+            const phaseFilter = document.getElementById('catalog-phase')?.value || 'all';
+            const focusFilter = document.getElementById('catalog-focus')?.value || 'all';
+
+            const grid = document.getElementById('catalog-grid');
+            const statsBar = document.getElementById('catalog-stats-bar');
+
+            const mineTotal = state.drills.filter(d => d.source === 'mine').length;
+            const aiTotal = state.drills.filter(d => d.source === 'ai').length;
+
+            const filtered = state.drills.filter(d => {
+                if (srcFilter !== 'all' && d.source !== srcFilter) return false;
+                if (phaseFilter !== 'all' && d.phase !== phaseFilter) return false;
+                if (focusFilter !== 'all' && d.focus !== focusFilter) return false;
+                if (search) {
+                    const hay = `${d.title} ${d.originTag || ''} ${d.phase} ${d.focus} ${d.description} ${d.setup} ${(d.coaching || []).join(' ')}`.toLowerCase();
+                    if (!hay.includes(search)) return false;
+                }
+                return true;
+            });
+
+            statsBar.innerHTML = `
+                <span>${filtered.length} von ${state.drills.length} Übungen angezeigt</span>
+                <span class="flex items-center gap-3">
+                    <span class="text-amber-300 font-semibold">Meine Übungen: ${mineTotal}</span>
+                    <span class="text-indigo-300 font-semibold">KI-Übungen: ${aiTotal}</span>
+                </span>
+            `;
+
+            grid.innerHTML = '';
+
+            if (filtered.length === 0) {
+                grid.innerHTML = `<div class="col-span-full bg-slate-900/80 border border-slate-800 rounded-2xl p-8 text-center text-sm text-slate-400">Keine Übungen gefunden.</div>`;
+                return;
+            }
+
+            filtered.forEach(d => {
+                const borderCls = d.source === 'mine' ? 'border-amber-500/25' : 'border-indigo-500/25';
+                const card = document.createElement('div');
+                card.className = `bg-slate-900/90 border ${borderCls} rounded-2xl p-5 flex flex-col justify-between gap-3`;
+                card.innerHTML = `
+                    <div>
+                        <div class="flex items-center justify-between gap-2 mb-2 flex-wrap">
+                            <div class="flex items-center gap-1.5">
+                                ${getOriginBadgeHtml(d)}
+                                <span class="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 border border-slate-700">
+                                    ${escapeHtml(d.phase)}
+                                </span>
+                            </div>
+                            <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                                ${escapeHtml(d.focus)}
+                            </span>
+                        </div>
+
+                        <h3 class="text-base font-extrabold text-white mb-0.5">${escapeHtml(d.title)}</h3>
+                        <div class="text-[11px] text-slate-400 mb-2">${escapeHtml(d.originTag || (d.source === 'mine' ? 'Meine Übung' : 'KI-Übung'))}</div>
+                        <p class="text-xs text-slate-300 leading-relaxed mb-3">${escapeHtml(d.description)}</p>
+
+                        <div class="mb-3">
+                            ${renderDrillDiagramSVG(d, { twoFields: Boolean(d.preferTwoFields) }, 'auto', 'card')}
+                        </div>
+
+                        <div class="bg-slate-950/75 border border-slate-800/90 rounded-xl p-3 text-xs text-slate-400 space-y-1.5">
+                            <div><strong class="text-slate-200">Aufbau (Ganzer Platz):</strong> ${escapeHtml(d.setup)}</div>
+                            <div><strong class="text-slate-200">Coaching:</strong> ${escapeHtml((d.coaching || []).join(' · '))}</div>
+                        </div>
+                    </div>
+
+                    <div class="pt-2.5 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+                        <div class="flex items-center gap-3">
+                            <span><i class="fa-solid fa-users mr-1 text-slate-500"></i>${d.minPlayers}–${d.maxPlayers} Feldspieler</span>
+                            <span><i class="fa-solid fa-shield-halved mr-1 text-slate-500"></i>${d.minGK}–${d.maxGK} TW</span>
+                            <span><i class="fa-regular fa-clock mr-1 text-slate-500"></i>ca. ${d.duration} Min.</span>
+                        </div>
+                        <button type="button" onclick="openDetailModal('${d.id}', 'auto')"
+                            class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-slate-700 font-semibold transition">
+                            Skizze groß
+                        </button>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        // ==================== DETAIL MODAL WITH LARGE SVG ====================
+        function openDetailModal(drillId, slotLayoutMode = 'auto') {
+            const drill = state.drills.find(d => d.id === drillId);
+            if (!drill) return;
+
+            const players = parseInt(document.getElementById('players-input')?.value || '14', 10);
+            const gk = parseInt(document.getElementById('gk-input')?.value || '2', 10);
+            const pitchPlan = getPitchPlan(drill, players, gk);
+
+            document.getElementById('detail-title').textContent = drill.title;
+            document.getElementById('detail-badges').innerHTML = `
+                ${getOriginBadgeHtml(drill)}
+                <span class="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 border border-slate-700">${escapeHtml(drill.phase)}</span>
+                <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">${escapeHtml(drill.focus)}</span>
+            `;
+
+            const coachingLis = (drill.coaching || []).map(c => `<li>${escapeHtml(c)}</li>`).join('');
+
+            document.getElementById('detail-body').innerHTML = `
+                <p class="text-sm text-slate-300 leading-relaxed">${escapeHtml(drill.description)}</p>
+                ${renderDrillDiagramSVG(drill, pitchPlan, slotLayoutMode, 'modal')}
+                <div class="bg-teal-500/10 border border-teal-500/30 rounded-xl p-3 text-xs text-teal-200">
+                    <strong>Empfehlung auf dem ganzen Platz (${escapeHtml(pitchPlan.badge)}):</strong> ${escapeHtml(pitchPlan.text)}
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                    <div class="bg-slate-950 border border-slate-800 rounded-xl p-3.5">
+                        <div class="font-bold text-slate-200 mb-1">Aufbau &amp; Material</div>
+                        <p class="text-slate-400 leading-relaxed">${escapeHtml(drill.setup)}</p>
+                    </div>
+                    <div class="bg-slate-950 border border-slate-800 rounded-xl p-3.5">
+                        <div class="font-bold text-slate-200 mb-1">Coaching-Punkte</div>
+                        <ul class="list-disc list-inside text-slate-400 space-y-1">${coachingLis}</ul>
+                    </div>
+                </div>
+            `;
+
+            const modal = document.getElementById('detail-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeDetailModal() {
+            const modal = document.getElementById('detail-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function escapeHtml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+    </script>
+</body>
+</html>
